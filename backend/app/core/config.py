@@ -32,6 +32,8 @@ class Settings(BaseSettings):
     # OpenWeatherMap (backend_design 11.11): để trống key thì tắt thẻ thời tiết
     weather_api_key: str = ""
     weather_cache_ttl_s: int = 900
+    # Giới hạn API công khai theo IP (backend_design 14.2: 120/phút); chỉ nâng cho môi trường test E2E
+    public_rate_limit_per_min: int = 120
     # Thư mục model, mỗi phiên bản một thư mục con (backend_design 8.1)
     model_dir: str = "/models/xgb"
     # Gốc URL công khai, dùng tạo đường dẫn trong thông báo

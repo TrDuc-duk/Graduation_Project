@@ -47,6 +47,9 @@ ml/**/models/*
 # Frontend dependencies và build output
 node_modules/
 dist/
+# Kết quả chạy Playwright (frontend)
+test-results/
+playwright-report/
 build/
 coverage/
 *.tsbuildinfo

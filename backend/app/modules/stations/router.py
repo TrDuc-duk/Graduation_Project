@@ -10,6 +10,7 @@ from fastapi import APIRouter, Depends, Path, Query, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core import aqi_scale, ratelimit, security_events, timeutil
+from app.core.config import get_settings
 from app.core.db import run_in_transaction
 from app.core.errors import AppError
 from app.core.i18n import language, pick_language, t
@@ -25,13 +26,11 @@ from app.modules.stations.schemas import (
 )
 from app.modules.weather import service as weather
 
-PUBLIC_LIMIT_PER_MIN = 120  # backend_design 14.2: API công khai theo IP
-
 
 async def rate_limit(request: Request) -> None:
-    """Giới hạn 120 request/phút mỗi IP; vượt → 429 và ghi security_events."""
+    """Giới hạn request/phút mỗi IP (mặc định 120, PUBLIC_RATE_LIMIT_PER_MIN); vượt → 429 và ghi security_events."""
     ip = client_ip(request)
-    if not await ratelimit.hit(f"public:ip:{ip}", PUBLIC_LIMIT_PER_MIN):
+    if not await ratelimit.hit(f"public:ip:{ip}", get_settings().public_rate_limit_per_min):
         await security_events.record_now("rate_limited", "warning", source_ip=ip, scope="public")
         lang = pick_language(request.query_params.get("lang"), request.headers.get("accept-language"))
         raise AppError("RATE_LIMITED", 429, t("errors.RATE_LIMITED", lang))

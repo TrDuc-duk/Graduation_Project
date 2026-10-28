@@ -1,6 +1,7 @@
 import { BarChart3, LayoutDashboard, Map, Menu, Wind, X } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { NavLink, useLocation } from "react-router";
+import type { SseStatus } from "@/hooks/useSse";
 
 // Các trang có trên thanh điều hướng
 const NAV_ITEMS = [
@@ -8,6 +9,16 @@ const NAV_ITEMS = [
   { to: "/map", label: "Bản đồ", icon: Map },
   { to: "/history", label: "Lịch sử", icon: BarChart3 },
 ];
+
+// Nhãn trạng thái realtime (frontend_design 5.2); luôn có chữ, không chỉ dựa vào màu
+const LIVE_LABEL: Record<SseStatus, { text: string; tone: "ok" | "warn" | "off"; title: string }> = {
+  open: { text: "Trực tiếp", tone: "ok", title: "Đang nhận cập nhật realtime" },
+  connecting: { text: "Đang kết nối", tone: "warn", title: "Đang mở kết nối realtime" },
+  reconnecting: { text: "Đang kết nối lại", tone: "warn", title: "Mất kết nối realtime, đang thử lại" },
+  limited: { text: "Realtime tạm tắt", tone: "warn", title: "Máy chủ đang giới hạn kết nối; dữ liệu làm mới mỗi 60 giây" },
+  paused: { text: "Tạm dừng", tone: "off", title: "Tab ẩn lâu nên đã tạm dừng cập nhật realtime" },
+  closed: { text: "Mất kết nối realtime", tone: "off", title: "Không mở được kết nối realtime; dữ liệu làm mới mỗi 60 giây" },
+};
 
 interface Pill {
   to: string | null; // tab đang nằm dưới pill (null = chưa đo được)
@@ -21,9 +32,9 @@ interface Pill {
 /**
  * Thanh điều hướng trên cùng kiểu IQAir: dính khi cuộn (thêm bóng nhẹ). Một pill trượt tới tab đang
  * hover/focus (nền tối, chữ trắng) rồi trở về tab đang chọn (nền xanh lá nhạt); điện thoại thu menu vào nút ☰,
- * đóng khi chạm ra ngoài, nhấn Esc hoặc đổi trang.
+ * đóng khi chạm ra ngoài, nhấn Esc hoặc đổi trang. Góc phải hiện trạng thái kết nối realtime.
  */
-export function Topbar() {
+export function Topbar({ live }: { live: SseStatus }) {
   const [open, setOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const [pill, setPill] = useState<Pill>({ to: null, onActive: false, left: 0, top: 0, width: 0, height: 0 });
@@ -143,8 +154,9 @@ export function Topbar() {
           ))}
         </nav>
 
-        <span className="appbar__env" title="Dữ liệu qua API dev, gồm cả thiết bị chưa duyệt">
-          Môi trường dev
+        <span className={`appbar__live appbar__live--${LIVE_LABEL[live].tone}`} title={LIVE_LABEL[live].title} role="status">
+          <span className="appbar__live-dot" aria-hidden="true" />
+          <span className="appbar__live-text">{LIVE_LABEL[live].text}</span>
         </span>
       </div>
     </header>

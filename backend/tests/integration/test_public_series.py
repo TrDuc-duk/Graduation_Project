@@ -153,3 +153,15 @@ async def test_public_rate_limit_per_ip(client, db):
     assert r.status_code == 429 and r.json()["error"]["code"] == "RATE_LIMITED"
     assert scalar(db, "SELECT count(*) FROM security_events WHERE kind = 'rate_limited'") == 1
     assert rows(db, "SELECT details->>'scope' AS scope FROM security_events")[0].scope == "public"
+
+
+async def test_public_rate_limit_is_configurable(client, db, monkeypatch):
+    """PUBLIC_RATE_LIMIT_PER_MIN đổi giới hạn (vd nâng cho môi trường E2E chạy nhiều trang từ một IP)."""
+    from app.core.config import get_settings
+
+    monkeypatch.setenv("PUBLIC_RATE_LIMIT_PER_MIN", "3")
+    get_settings.cache_clear()
+    try:
+        assert [(await client.get(f"{API}/aqi-scale")).status_code for _ in range(4)] == [200, 200, 200, 429]
+    finally:
+        get_settings.cache_clear()

@@ -1,13 +1,11 @@
 """Phần thuần Python của stations và bảng mức AQI: nhận diện trạm, xu hướng, tóm tắt."""
 
-import re
 from datetime import UTC, datetime, timedelta
-from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
 
-from app.core.aqi_scale import LEVELS, level_of
+from app.core.aqi_scale import level_of
 from app.modules.stations.service import (
     DECREASING,
     INCREASING,
@@ -23,7 +21,6 @@ from app.modules.stations.service import (
 )
 
 T0 = datetime(2026, 10, 15, 0, 0, tzinfo=UTC)
-FRONTEND_AQI = Path(__file__).resolve().parents[3] / "frontend" / "src" / "lib" / "aqi.ts"
 
 
 @pytest.mark.parametrize(
@@ -45,13 +42,6 @@ def test_level_of_uses_us_epa_breakpoints(aqi, key):
 
 def test_level_of_none_stays_none():
     assert level_of(None) is None
-
-
-@pytest.mark.skipif(not FRONTEND_AQI.exists(), reason="không có mã frontend")
-def test_labels_match_frontend_scale():
-    """Nhãn mức AQI của backend trùng nhãn hiển thị trên web (một nội dung cho cả web và chatbot)."""
-    frontend_labels = re.findall(r'label: "([^"]+)"', FRONTEND_AQI.read_text(encoding="utf-8"))
-    assert frontend_labels == [level.label for level in LEVELS]
 
 
 def station(code: str, name: str) -> SimpleNamespace:

@@ -208,14 +208,39 @@ select {
   box-shadow: 0 4px 12px rgb(34 197 94 / 0.25);
 }
 
-.appbar__env {
+.appbar__live {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
   padding: 4px 12px;
   border-radius: 999px;
-  background: var(--warn-soft);
-  color: var(--warn);
   font-size: 0.8rem;
   font-weight: 600;
   white-space: nowrap;
+  /* đổi trạng thái: chỉ đổi màu (Animate UI transition.color) */
+  transition: background-color 0.2s cubic-bezier(0.25, 0.1, 0.25, 1), color 0.2s cubic-bezier(0.25, 0.1, 0.25, 1);
+}
+
+.appbar__live--ok {
+  background: var(--ok-soft);
+  color: var(--ok);
+}
+
+.appbar__live--warn {
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+
+.appbar__live--off {
+  background: var(--surface-muted);
+  color: var(--text-muted);
+}
+
+.appbar__live-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: currentColor;
 }
 
 .appbar__toggle {
@@ -500,10 +525,15 @@ select {
   transition: background-color 0.4s var(--ease), color 0.4s var(--ease);
 }
 
-.aqi-card--empty .aqi-card__head,
-.aqi-card--empty .aqi-card__row {
+.aqi-card--empty .aqi-card__head {
   background: var(--surface-muted);
   color: var(--text-muted);
+}
+
+/* Trạm mất kết nối: màu mức nhạt đi, kèm chữ "Số liệu cũ" (không chỉ dựa vào màu) */
+.aqi-card--stale .aqi-card__head {
+  filter: saturate(0.4);
+  opacity: 0.85;
 }
 
 .aqi-card__box {
@@ -522,7 +552,7 @@ select {
   font-variant-numeric: tabular-nums;
 }
 
-.aqi-card__box span {
+.aqi-card__box > span {
   font-size: 0.7rem;
   font-weight: 600;
 }
@@ -555,8 +585,8 @@ select {
   display: flex;
   justify-content: space-between;
   gap: var(--space-3);
-  padding: var(--space-2) var(--space-4) var(--space-3);
-  border-top: 1px solid rgb(255 255 255 / 0.35);
+  padding: var(--space-2) var(--space-4);
+  border-top: 1px solid var(--border);
   font-size: 0.9rem;
   font-variant-numeric: tabular-nums;
 }
@@ -635,6 +665,12 @@ select {
 }
 
 .advice li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.advice-text {
   display: flex;
   align-items: center;
   gap: var(--space-3);
@@ -794,6 +830,12 @@ select {
 
 .banner__text {
   font-size: 0.9rem;
+}
+
+.banner--ok {
+  background: var(--ok-soft);
+  border-color: #bbf7d0;
+  color: #166534;
 }
 
 .banner--info {
@@ -1166,12 +1208,20 @@ select {
   font-size: 0.85rem;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
-  transition: transform 0.2s var(--ease);
+  /* Marker bấm được: hover không phóng to (Animate UI B4), chỉ đậm bóng; đổi bằng transition.color */
+  transition: box-shadow 0.2s cubic-bezier(0.25, 0.1, 0.25, 1);
 }
 
-.leaflet-marker-icon:hover .map-marker,
+/* Chỉ chuột/bút (A3): chạm trên màn cảm ứng không để lại trạng thái hover */
+@media (hover: hover) and (pointer: fine) {
+  .leaflet-marker-icon:hover .map-marker {
+    box-shadow: 0 0 0 3px rgb(255 255 255 / 0.9), 0 6px 16px rgb(15 23 42 / 0.35);
+  }
+}
+
+/* Bàn phím: vòng focus hiện ngay (A17) */
 .leaflet-marker-icon:focus-visible .map-marker {
-  transform: scale(1.12);
+  box-shadow: 0 0 0 3px var(--ink), 0 6px 16px rgb(15 23 42 / 0.35);
 }
 
 .map-marker--stale {
@@ -1487,6 +1537,256 @@ select {
 }
 
 /* ---------- responsive ---------- */
+/* ---------- chuyển động (E2, Animate UI) ---------- */
+/* Giá trị đổi tại chỗ: giá trị cũ rời đi đè lên giá trị mới trong cùng một ô (AnimatePresence popLayout) */
+.swap {
+  position: relative;
+  display: inline-flex;
+}
+
+.swap__value {
+  display: inline-block;
+}
+
+/* ---------- bổ sung cho dữ liệu công khai (E1) ---------- */
+.btn--ghost {
+  justify-self: start;
+  border-color: var(--border);
+  background: var(--surface);
+  color: var(--text);
+}
+
+.btn--ghost:hover {
+  background: var(--surface-muted);
+}
+
+.tag--sim {
+  margin-left: var(--space-2);
+  background: var(--info-soft);
+  color: var(--info);
+}
+
+.tag--conf-high {
+  background: var(--ok-soft);
+  color: var(--ok);
+}
+
+.tag--conf-medium {
+  background: var(--info-soft);
+  color: var(--info);
+}
+
+.tag--conf-low {
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+
+.ov-side {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.field--row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.field input[type="datetime-local"] {
+  min-height: 44px;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+}
+
+/* Dự báo: 4 mốc nổi bật, bảng đủ mốc */
+.forecast {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.forecast__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.forecast__tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.forecast__cards {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.forecast-card {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+
+.forecast-card--low {
+  border-style: dashed;
+}
+
+.forecast-card--low .forecast-card__aqi {
+  opacity: 0.7;
+}
+
+.forecast-card__when {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.forecast-card__when small,
+.forecast-card__meta small {
+  color: var(--text-muted);
+  font-size: 0.8rem;
+}
+
+.forecast-card__aqi {
+  display: grid;
+  justify-items: start;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+  background: var(--surface-muted);
+}
+
+.forecast-card__aqi strong {
+  font-size: 1.6rem;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+.forecast-card__aqi span {
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.forecast-card__meta {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-1);
+}
+
+.forecast__note {
+  color: var(--text-muted);
+  font-size: 0.8rem;
+}
+
+.forecast__message {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.forecast__progress {
+  display: grid;
+  gap: var(--space-1);
+  color: var(--text-muted);
+}
+
+.forecast__progress progress {
+  width: 100%;
+  height: 10px;
+  accent-color: var(--primary-strong);
+}
+
+/* Bảng dữ liệu dùng chung */
+.table-wrap {
+  overflow-x: auto;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.table th,
+.table td {
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  white-space: nowrap;
+}
+
+.table th {
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+.row--low td {
+  color: var(--text-muted);
+}
+
+.aqi-chip {
+  display: inline-block;
+  min-width: 40px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--surface-muted);
+  font-weight: 700;
+  text-align: center;
+}
+
+/* Thời tiết */
+.weather {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.weather__now {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.weather__now strong {
+  font-size: 1.5rem;
+}
+
+.weather__now span {
+  color: var(--text-muted);
+  text-transform: capitalize;
+}
+
+.weather__list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+.weather__list dt {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--text-muted);
+  font-size: 0.8rem;
+}
+
+.weather__list dd {
+  font-weight: 600;
+}
+
 @media (max-width: 1024px) {
   .ov-grid,
   .ov-grid--even {
@@ -1508,9 +1808,22 @@ select {
     display: grid;
   }
 
-  .appbar__env,
   .appbar__pill {
     display: none;
+  }
+
+  /* Màn hẹp: chỉ còn chấm trạng thái; chữ vẫn đọc được bằng trình đọc màn hình (và title) */
+  .appbar__live {
+    padding: 8px;
+  }
+
+  .appbar__live-text {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
   }
 
   .appbar__nav {
@@ -1578,6 +1891,10 @@ select {
 }
 
 @media (max-width: 600px) {
+  .forecast__cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
   .page {
     padding-top: var(--space-5);
   }

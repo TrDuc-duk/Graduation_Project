@@ -1,10 +1,11 @@
 import { Angry, Annoyed, Clock, Droplets, Frown, type LucideIcon, Meh, Skull, Smile, Thermometer } from "lucide-react";
-import type { Reading, Units } from "@/api/types";
-import { aqiLevel } from "@/lib/aqi";
+import type { AqiLevel, LevelKey, StationOut } from "@/api/publicTypes";
+import { AnimatedValue } from "@/components/motion/AnimatedValue";
+import { isOffline } from "@/lib/aqi";
 import { EMPTY, formatNumber, formatTime } from "@/lib/format";
 
 // Biểu tượng khuôn mặt theo mức AQI (giống IQAir); đi kèm nhãn chữ nên không chỉ dựa vào hình
-const FACES: Record<string, LucideIcon> = {
+const FACES: Record<LevelKey, LucideIcon> = {
   good: Smile,
   moderate: Meh,
   usg: Annoyed,
@@ -13,34 +14,56 @@ const FACES: Record<string, LucideIcon> = {
   hazardous: Skull,
 };
 
+interface Props {
+  station: StationOut;
+  level: AqiLevel | null; // mức của AQI giờ (màu thẻ)
+  units: Record<string, string>;
+}
+
 /**
- * Thẻ AQI gọn kiểu IQAir: khối màu theo mức (số AQI do backend tính), dòng PM2.5 và dải nhiệt độ, độ ẩm,
- * giờ đo của số đo mới nhất. Không có AQI thì thẻ xám.
+ * Thẻ AQI kiểu IQAir: số chính là **AQI giờ** (giờ đã đóng gần nhất), màu theo mức do backend trả; AQI tức thời là
+ * số phụ có nhãn riêng và không bao giờ tô màu thẻ. Chưa có AQI giờ → thẻ xám; trạm mất kết nối → thẻ mờ, ghi "cũ".
  */
-export function AqiCard({ latest, units, stale }: { latest: Reading | null; units: Units; stale: boolean }) {
-  const aqi = latest?.aqi_instant ?? null;
-  const level = aqiLevel(aqi);
-  const Face = level ? FACES[level.key] : Meh;
-  const style = level ? { background: level.color, color: level.text } : undefined;
+export function AqiCard({ station, level, units }: Props) {
+  const { hourly, latest } = station;
+  const aqi = hourly?.aqi ?? null;
+  const shown = aqi !== null ? level : null;
+  const stale = isOffline(station);
+  const Face = shown ? FACES[shown.level] : Meh;
+  const style = shown ? { background: shown.color, color: shown.text_color } : undefined;
+  const hourText = hourly ? `AQI giờ đến ${formatTime(Date.parse(hourly.hour_end))}` : "AQI giờ";
 
   return (
-    <section className={`aqi-card ${level ? "" : "aqi-card--empty"}`} aria-label="Chỉ số chất lượng không khí">
+    <section
+      className={`aqi-card ${shown ? "" : "aqi-card--empty"} ${stale ? "aqi-card--stale" : ""}`}
+      aria-label="Chỉ số chất lượng không khí"
+    >
       <div className="aqi-card__head" style={style}>
         <div className="aqi-card__box">
-          <strong>{aqi ?? EMPTY}</strong>
+          <strong data-testid="aqi-hourly">
+            <AnimatedValue value={aqi ?? EMPTY} />
+          </strong>
           <span>AQI Mỹ</span>
         </div>
         <div className="aqi-card__level">
-          <p>{level ? level.label : "Chưa có AQI"}</p>
+          <p>
+            <AnimatedValue value={shown ? shown.label : "Chưa có AQI giờ"} />
+          </p>
           <small>
-            AQI tức thời
-            {stale && <span className="aqi-card__stale">Số đo cũ</span>}
+            {hourText}
+            {stale && aqi !== null && <span className="aqi-card__stale">Số liệu cũ</span>}
           </small>
         </div>
         <Face className="aqi-card__face" size={40} strokeWidth={1.5} aria-hidden="true" />
       </div>
 
-      <p className="aqi-card__row" style={style}>
+      <p className="aqi-card__row">
+        <span>AQI tức thời</span>
+        <span data-testid="aqi-instant">
+          <AnimatedValue value={latest?.aqi_instant ?? EMPTY} />
+        </span>
+      </p>
+      <p className="aqi-card__row">
         <span>
           Bụi mịn <strong>PM2.5</strong>
         </span>

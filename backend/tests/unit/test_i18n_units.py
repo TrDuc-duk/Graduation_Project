@@ -1,15 +1,11 @@
 """i18n vi/en và bảng mức AQI hiển thị (backend_design 11.1, 11.3, 18 "Ngôn ngữ", "Màu và cảnh báo theo mức AQI")."""
 
 import json
-import re
-from pathlib import Path
 
 import pytest
 
 from app.core import aqi_scale
 from app.core.i18n import _DIR, pick_language, t
-
-FRONTEND_AQI = Path(__file__).resolve().parents[3] / "frontend" / "src" / "lib" / "aqi.ts"
 
 
 def _keys(node: dict, prefix: str = "") -> set[str]:
@@ -74,11 +70,3 @@ def test_contiguous_ranges():
     levels = aqi_scale.LEVELS
     assert levels[0].min == 0 and levels[-1].max == 500
     assert all(b.min == a.max + 1 for a, b in zip(levels, levels[1:], strict=False))
-
-
-@pytest.mark.skipif(not FRONTEND_AQI.exists(), reason="không có mã frontend")
-def test_palette_matches_frontend():
-    """Màu dùng bảng IQAir đang hiển thị trên web (quyết định 25/10/2026), backend là nguồn cho frontend."""
-    src = FRONTEND_AQI.read_text(encoding="utf-8")
-    frontend = re.findall(r'color: "(#[0-9a-f]{6})",\s*soft: "(#[0-9a-f]{6})",\s*text: "(#[0-9a-f]{6})"', src)
-    assert frontend == [(lv.color, lv.soft, lv.text_color) for lv in aqi_scale.LEVELS]

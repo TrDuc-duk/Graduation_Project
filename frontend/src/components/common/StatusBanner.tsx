@@ -1,9 +1,9 @@
-import { AlertTriangle, CircleAlert, Info, WifiOff } from "lucide-react";
+import { AlertTriangle, CircleAlert, CircleCheck, Info, WifiOff } from "lucide-react";
 import type { ReactNode } from "react";
 
-type Tone = "info" | "warning" | "danger" | "offline";
+type Tone = "ok" | "info" | "warning" | "danger" | "offline";
 
-const ICONS = { info: Info, warning: AlertTriangle, danger: CircleAlert, offline: WifiOff };
+const ICONS = { ok: CircleCheck, info: Info, warning: AlertTriangle, danger: CircleAlert, offline: WifiOff };
 
 /** Dải thông báo trạng thái (mất kết nối, dữ liệu cũ, cách ly...). Có icon + chữ, không chỉ dựa vào màu. */
 export function StatusBanner({ tone, title, children }: { tone: Tone; title: string; children?: ReactNode }) {

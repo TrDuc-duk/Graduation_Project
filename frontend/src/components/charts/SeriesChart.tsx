@@ -16,6 +16,10 @@ export interface ChartSeries {
   digits: number;
   points: [number, number | null][]; // [thời điểm ms, giá trị]; null tạo khoảng đứt
   colorOf?: (value: number) => string | undefined; // màu điểm dữ liệu theo giá trị (vd. mức AQI)
+  dashed?: boolean; // chuỗi dự báo: nét đứt
+  faded?: boolean; // mốc độ tin cậy thấp: nét mờ hơn
+  noteOf?: (time: number) => string | undefined; // ghi chú trong tooltip (vd. sai số tham khảo của mốc dự báo)
+  summary?: boolean; // hiện giá trị cuối ở dòng tóm tắt dưới biểu đồ (mặc định có)
 }
 
 interface Props {
@@ -62,8 +66,8 @@ export function SeriesChart({ title, series, emptyText, zoom }: Props) {
       {!hasData && <p className="chart__empty">{emptyText}</p>}
       {hasData && (
         <div className="chart__summary" aria-label="Giá trị gần nhất của từng chỉ số">
-          {series.map((s) => {
-            const latest = s.points.at(-1);
+          {series.filter((s) => s.summary !== false).map((s) => {
+            const latest = [...s.points].reverse().find(([, v]) => v !== null); // giá trị gần nhất có dữ liệu
             return (
               <div key={s.name} className="chart__reading">
                 <span className="chart__dot" style={{ backgroundColor: s.color }} aria-hidden="true" />
@@ -72,7 +76,7 @@ export function SeriesChart({ title, series, emptyText, zoom }: Props) {
               </div>
             );
           })}
-          <span className="chart__note">Mẫu cuối · Khoảng thiếu dữ liệu được để trống</span>
+          <span className="chart__note">Giá trị gần nhất · Khoảng thiếu dữ liệu được để trống</span>
         </div>
       )}
     </div>
@@ -148,8 +152,8 @@ function buildOption(title: string, series: ChartSeries[], zoom?: boolean): echa
       symbol: index % 2 ? "diamond" : "circle",
       symbolSize: 7,
       smooth: false,
-      lineStyle: { width: 2.5, type: "solid", color: s.color, cap: "round", join: "round" },
-      areaStyle: index === 0 ? {
+      lineStyle: { width: 2.5, type: s.dashed ? "dashed" : "solid", color: s.color, cap: "round", join: "round", opacity: s.faded ? 0.45 : 1 },
+      areaStyle: index === 0 && !s.dashed ? {
         color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
           { offset: 0, color: s.color },
           { offset: 1, color: "rgba(255,255,255,0)" },
@@ -189,7 +193,9 @@ function tooltipHtml(params: TooltipParam[], series: ChartSeries[]): string {
   const rows = [...latest.values()].map((p) => {
     const s = series[p.seriesIndex];
     const v = formatNumber(p.value[1], s.digits);
-    return `<div class="chart-tooltip__row"><span>${p.marker}${escapeHtml(s.name)}</span><strong>${v}<small>${v === EMPTY ? "" : ` ${escapeHtml(s.unit)}`}</small></strong></div>`;
+    const note = s.noteOf?.(p.value[0]);
+    const extra = note ? `<div class="chart-tooltip__time">${escapeHtml(note)}</div>` : "";
+    return `<div class="chart-tooltip__row"><span>${p.marker}${escapeHtml(s.name)}</span><strong>${v}<small>${v === EMPTY ? "" : ` ${escapeHtml(s.unit)}`}</small></strong></div>${extra}`;
   });
   const batchSize = Math.max(...counts.values());
   const note = batchSize > 1 ? `<div class="chart-tooltip__time">Nhiều mẫu cùng thời điểm · Hiển thị mẫu cuối</div>` : "";
