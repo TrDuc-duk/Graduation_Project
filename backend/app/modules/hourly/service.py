@@ -320,3 +320,8 @@ def _same(row: NodeHourly, agg: HourAggregate) -> bool:
         elif stored != value:
             return False
     return True
+
+
+async def coverage_stats(session: AsyncSession, since: datetime) -> dict:
+    """Độ phủ dữ liệu giờ từ `since` (Admin Tổng quan)."""
+    return await repository.coverage_stats(session, since)

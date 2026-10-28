@@ -112,3 +112,18 @@ async def dequeue(session: AsyncSession, node_id: int, hour_end: datetime) -> No
     await session.execute(
         text("DELETE FROM hourly_recompute_queue WHERE node_id = :n AND hour_end = :h"), {"n": node_id, "h": hour_end}
     )
+
+
+async def coverage_stats(session: AsyncSession, since: datetime) -> dict:
+    """Từ `since`: số dòng giờ đã đóng, độ phủ trung bình (giờ đã biết chu kỳ), số giờ chờ tính lại."""
+    row = (
+        await session.execute(
+            text(
+                "SELECT count(*) AS hours, avg(coverage)::double precision AS coverage_avg, "
+                "(SELECT count(*) FROM hourly_recompute_queue) AS recompute_queue "
+                "FROM node_hourly WHERE is_closed AND hour_end > :t"
+            ),
+            {"t": since},
+        )
+    ).one()
+    return {"hours": row.hours, "coverage_avg": row.coverage_avg, "recompute_queue": row.recompute_queue}

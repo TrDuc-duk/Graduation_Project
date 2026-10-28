@@ -31,6 +31,30 @@ def release(ip: str | None) -> None:
             del _by_ip[key]
 
 
+_by_admin: Counter[int] = Counter()
+
+
+async def try_acquire_admin(user_id: int) -> bool:
+    """Giữ một chỗ stream Admin cho tài khoản; False nếu đã đủ `sse_max_per_admin` hoặc `sse_max_total`."""
+    global _total
+    limits = await settings_store.get_many("sse_max_per_admin", "sse_max_total")
+    if _total >= limits["sse_max_total"] or _by_admin[user_id] >= limits["sse_max_per_admin"]:
+        return False
+    _by_admin[user_id] += 1
+    _total += 1
+    return True
+
+
+def release_admin(user_id: int) -> None:
+    """Trả chỗ stream Admin (gọi trong finally)."""
+    global _total
+    if _by_admin[user_id] > 0:
+        _by_admin[user_id] -= 1
+        _total -= 1
+        if _by_admin[user_id] == 0:
+            del _by_admin[user_id]
+
+
 def current() -> dict:
     """Số kết nối đang mở (cho test và trang Hệ thống)."""
-    return {"total": _total, "by_ip": dict(_by_ip)}
+    return {"total": _total, "by_ip": dict(_by_ip), "by_admin": dict(_by_admin)}

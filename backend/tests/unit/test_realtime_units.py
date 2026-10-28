@@ -71,4 +71,4 @@ async def test_connection_limits(db):
     for _ in range(50):
         limits.release("1.1.1.1")
     limits.release("2.2.2.2")
-    assert limits.current() == {"total": 0, "by_ip": {}}
+    assert limits.current() == {"total": 0, "by_ip": {}, "by_admin": {}}

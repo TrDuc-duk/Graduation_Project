@@ -40,3 +40,17 @@ def add_node(engine, addr: int, status: str = "active", **cols) -> int:
             text(f"INSERT INTO nodes (station_code, lora_network_id, {names}) VALUES (:code, 1, {marks}) RETURNING id"),
             {"code": f"ST{n:03d}", **values},
         )
+
+
+ADMIN_PASSWORD = "mat-khau-quan-tri-1"  # mật khẩu tài khoản test admin/operator1 (fixture users)
+
+
+async def token(client, username: str) -> dict:
+    """Đăng nhập tài khoản test, trả header Bearer."""
+    r = await client.post("/api/v1/auth/login", json={"username": username, "password": ADMIN_PASSWORD})
+    return {"Authorization": f"Bearer {r.json()['access_token']}"}
+
+
+def error_code(r) -> tuple[int, str]:
+    """(mã HTTP, mã lỗi) của response lỗi dạng {"error": {...}}."""
+    return r.status_code, r.json()["error"]["code"]

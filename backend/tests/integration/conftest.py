@@ -12,6 +12,34 @@ def _clean_db(db):
 
 
 @pytest.fixture
+async def users(db, clock):
+    """Tài khoản test `admin` (vai trò admin) và `operator1` (operator)."""
+    from app.core.db import run_in_transaction
+    from app.modules.auth import service as auth
+    from tests.conftest import T0
+    from tests.integration.helpers import ADMIN_PASSWORD
+
+    await run_in_transaction(lambda s: auth.create_user(s, "admin", ADMIN_PASSWORD, "admin", None, T0))
+    await run_in_transaction(lambda s: auth.create_user(s, "operator1", ADMIN_PASSWORD, "operator", None, T0))
+
+
+@pytest.fixture
+async def as_admin(client, users) -> dict:
+    """Header Bearer của tài khoản admin."""
+    from tests.integration.helpers import token
+
+    return await token(client, "admin")
+
+
+@pytest.fixture
+async def as_operator(client, users) -> dict:
+    """Header Bearer của tài khoản operator1."""
+    from tests.integration.helpers import token
+
+    return await token(client, "operator1")
+
+
+@pytest.fixture
 async def live_server(db):
     """Chạy ứng dụng thật (Uvicorn, có lifespan: EventHub LISTEN) trên cổng ngẫu nhiên; trả gốc URL."""
     import asyncio

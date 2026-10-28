@@ -21,6 +21,7 @@ class LoraNetwork(Base):
     id: Mapped[int] = mapped_column(SmallInteger, Identity(always=True), primary_key=True)
     code: Mapped[str] = mapped_column(Text)
     name: Mapped[str] = mapped_column(Text)
+    note: Mapped[str | None] = mapped_column(Text)
 
 
 class Gateway(Base):
@@ -32,6 +33,7 @@ class Gateway(Base):
     lora_network_id: Mapped[int] = mapped_column(SmallInteger, ForeignKey("lora_networks.id"))
     name: Mapped[str] = mapped_column(Text)
     location_desc: Mapped[str | None] = mapped_column(Text)
+    geom: Mapped[object | None] = mapped_column(Geometry("POINT", srid=4326))
     status: Mapped[str] = mapped_column(Text, **DB_DEFAULT)
     registered_via: Mapped[str] = mapped_column(Text)
     connectivity: Mapped[str] = mapped_column(Text, **DB_DEFAULT)
@@ -42,6 +44,7 @@ class Gateway(Base):
     telemetry_rejected_since: Mapped[datetime | None]
     last_ip: Mapped[str | None] = mapped_column(INET)
     approved_at: Mapped[datetime | None]
+    approved_by: Mapped[int | None]
     first_data_at: Mapped[datetime | None]
     retired_at: Mapped[datetime | None]
     created_at: Mapped[datetime] = mapped_column(**DB_DEFAULT)
@@ -83,6 +86,7 @@ class Node(Base):
     last_gateway_id: Mapped[str | None] = mapped_column(Text)
     battery_pct: Mapped[int | None] = mapped_column(SmallInteger)
     approved_at: Mapped[datetime | None]
+    approved_by: Mapped[int | None]
     first_data_at: Mapped[datetime | None]
     retired_at: Mapped[datetime | None]
 
@@ -94,10 +98,12 @@ class NodeSensor(Base):
 
     node_id: Mapped[int] = mapped_column(ForeignKey("nodes.id"), primary_key=True)
     sensor: Mapped[str] = mapped_column(Text, primary_key=True)
+    enabled: Mapped[bool] = mapped_column(**DB_DEFAULT)
     health: Mapped[str] = mapped_column(Text, **DB_DEFAULT)
     last_ok_at: Mapped[datetime | None]
     last_error_at: Mapped[datetime | None]
     error_streak: Mapped[int] = mapped_column(**DB_DEFAULT)
+    note: Mapped[str | None] = mapped_column(Text)
 
 
 class NodeGatewayLink(Base):

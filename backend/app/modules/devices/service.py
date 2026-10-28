@@ -76,7 +76,7 @@ async def provision_node(
         raise NoFreeAddressError(network_id)
 
     geom = WKTElement(f"POINT({lng} {lat})", srid=4326) if lat is not None and lng is not None else None
-    return await _new_node(session, network_id, addr, name, "provision", home.id if home else None, geom)
+    return await new_node(session, network_id, addr, name, "provision", home.id if home else None, geom)
 
 
 SIMULATED_NETWORK = "simulated"  # mạng riêng không có Gateway: trạm mô phỏng không chiếm địa chỉ node thật
@@ -95,11 +95,16 @@ async def create_simulated_node(
     if not free:
         raise NoFreeAddressError(network.id)
     geom = WKTElement(f"POINT({lng} {lat})", srid=4326)
-    node = await _new_node(session, network.id, free[0], name, "admin", None, geom)
+    node = await new_node(session, network.id, free[0], name, "admin", None, geom)
     node.status, node.is_simulated, node.district = "active", True, district
     node.expected_interval_s, node.interval_locked = 3600, True
     await session.flush()
     return node
+
+
+async def default_network_id(session: AsyncSession) -> int:
+    """ID của mạng LoRa 'default'."""
+    return await repository.default_network_id(session)
 
 
 async def list_nodes(session: AsyncSession) -> list[Node]:
@@ -142,6 +147,11 @@ async def get_gateway(session: AsyncSession, gateway_id: str) -> Gateway | None:
     return await repository.get_gateway(session, gateway_id)
 
 
+async def list_gateways(session: AsyncSession) -> list[Gateway]:
+    """Mọi Gateway, theo mã."""
+    return await repository.all_gateways(session)
+
+
 async def list_active_gateways(session: AsyncSession) -> list[Gateway]:
     """Gateway đang active (chỉ những Gateway này hiện ở cổng cấu hình node, mục 14.1)."""
     return await repository.active_gateways(session)
@@ -180,7 +190,7 @@ async def resolve_nodes(
             if addr in quarantined:
                 found[addr] = REJECT_RETIRED_ADDRESS
             else:
-                node = await _new_node(
+                node = await new_node(
                     session, network_id, addr, addressing.device_code(addr), "auto_discovered", gateway.id
                 )
                 found[addr] = node
@@ -292,7 +302,7 @@ def mark_gateway_seen(gateway: Gateway, at: datetime, ip: str | None) -> bool:
     return ip_changed
 
 
-async def _new_node(
+async def new_node(
     session: AsyncSession,
     network_id: int,
     addr: int,
@@ -301,7 +311,7 @@ async def _new_node(
     home_gateway_id: str | None,
     geom: WKTElement | None = None,
 ) -> Node:
-    """Tạo node pending với mã trạm mới (station_code không bao giờ tái sử dụng)."""
+    """Tạo node pending với mã trạm mới (station_code không bao giờ tái sử dụng); người gọi đã khóa địa chỉ."""
     node = Node(
         station_code=addressing.station_code(await repository.next_station_number(session)),
         lora_network_id=network_id,
@@ -315,3 +325,8 @@ async def _new_node(
     await session.flush()
     await session.refresh(node)
     return node
+
+
+async def status_counts(session: AsyncSession) -> dict:
+    """Thống kê thiết bị cho Admin Tổng quan (theo trạng thái, kết nối, cảm biến lỗi, pin yếu)."""
+    return await repository.status_counts(session)

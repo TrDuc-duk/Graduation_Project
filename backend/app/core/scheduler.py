@@ -67,3 +67,48 @@ async def _log_run(name: str, status: str, stats: dict | None = None, error: str
             },
         )
     )
+
+
+async def search_runs(session, job: str | None, status: str | None, offset: int, limit: int) -> tuple[list, int]:
+    """Lịch sử `job_runs` lọc theo tên job/trạng thái, mới → cũ."""
+    where, params = ["true"], {"o": offset, "n": limit}
+    if job:
+        where.append("job = :j")
+        params["j"] = job
+    if status:
+        where.append("status = :s")
+        params["s"] = status
+    cond = " AND ".join(where)
+    total = await session.scalar(text(f"SELECT count(*) FROM job_runs WHERE {cond}"), params)
+    rows = await session.execute(
+        text(
+            "SELECT id, job, process_id, started_at, finished_at, status, stats, error FROM job_runs "
+            f"WHERE {cond} ORDER BY started_at DESC, id DESC OFFSET :o LIMIT :n"
+        ),
+        params,
+    )
+    return list(rows.all()), total or 0
+
+
+async def last_runs(session) -> list:
+    """Lần chạy gần nhất của từng job (kèm lần `ok` gần nhất) cho trang sức khỏe."""
+    rows = await session.execute(
+        text(
+            "SELECT DISTINCT ON (job) job, status, finished_at, error, "
+            "(SELECT max(finished_at) FROM job_runs o WHERE o.job = j.job AND o.status = 'ok') AS last_ok_at "
+            "FROM job_runs j ORDER BY job, started_at DESC"
+        )
+    )
+    return list(rows.all())
+
+
+async def timescale_jobs(session) -> list:
+    """Job của TimescaleDB (nén, retention) và lần chạy gần nhất (`timescaledb_information.job_stats`)."""
+    rows = await session.execute(
+        text(
+            "SELECT j.job_id, j.application_name, j.hypertable_name, s.last_run_status, s.last_run_started_at, "
+            "s.next_start, s.total_runs, s.total_failures FROM timescaledb_information.jobs j "
+            "LEFT JOIN timescaledb_information.job_stats s USING (job_id) ORDER BY j.job_id"
+        )
+    )
+    return list(rows.all())

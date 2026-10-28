@@ -116,3 +116,59 @@ async def _mark_failed_attempt(session: AsyncSession, event_id: int, error: str)
         {"id": event_id, "d": backoff(attempts)},
     )
     return "retry"
+
+
+# ---------- cho trang Hệ thống (backend_design 6.9, 11.8) ----------
+
+
+async def search(
+    session: AsyncSession, status: str | None, kind: str | None, offset: int, limit: int
+) -> tuple[list, int]:
+    """Sự kiện outbox theo trạng thái/loại, mới → cũ."""
+    where, params = ["true"], {"o": offset, "n": limit}
+    if status:
+        where.append("status = :s")
+        params["s"] = status
+    if kind:
+        where.append("kind = :k")
+        params["k"] = kind
+    cond = " AND ".join(where)
+    total = await session.scalar(text(f"SELECT count(*) FROM outbox_events WHERE {cond}"), params)
+    rows = await session.execute(
+        text(
+            "SELECT id, created_at, kind, partition_key, payload, available_at, attempts, status, processed_at, "
+            f"last_error FROM outbox_events WHERE {cond} ORDER BY id DESC OFFSET :o LIMIT :n"
+        ),
+        params,
+    )
+    return list(rows.all()), total or 0
+
+
+async def retry(session: AsyncSession, event_id: int) -> bool:
+    """Đưa một sự kiện `failed` về `pending` (đếm lại từ 0 lần thử) để dispatcher chạy lại; trả False nếu không phải
+    sự kiện `failed`. Dispatcher khóa từng sự kiện (SKIP LOCKED) nên bấm hai lần cũng chỉ xử lý một lần."""
+    found = await session.scalar(
+        text(
+            "UPDATE outbox_events SET status = 'pending', attempts = 0, available_at = now(), processed_at = NULL "
+            "WHERE id = :id AND status = 'failed' RETURNING id"
+        ),
+        {"id": event_id},
+    )
+    if found is not None:
+        await session.execute(text("SELECT pg_notify('outbox', '')"))
+    return found is not None
+
+
+async def stats(session: AsyncSession) -> dict:
+    """Số sự kiện pending/failed và độ trễ (giây) của sự kiện pending cũ nhất đã tới hạn."""
+    row = (
+        await session.execute(
+            text(
+                "SELECT count(*) FILTER (WHERE status = 'pending') AS pending, "
+                "count(*) FILTER (WHERE status = 'failed') AS failed, "
+                "extract(epoch FROM now() - min(available_at) FILTER (WHERE status = 'pending' "
+                "AND available_at <= now())) AS lag_s FROM outbox_events"
+            )
+        )
+    ).one()
+    return {"pending": row.pending, "failed": row.failed, "lag_s": None if row.lag_s is None else float(row.lag_s)}

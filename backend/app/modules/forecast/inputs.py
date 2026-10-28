@@ -7,7 +7,7 @@ import hashlib
 import json
 import math
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 
 import pandas as pd
 
@@ -67,6 +67,15 @@ def history_records(rows: list[HourRow]) -> list[dict]:
         {"time": local_naive(r.hour_end).isoformat(), "AQI": r.aqi, "pm10": r.pm10, "pm2_5": r.pm25,
          "Humidity": r.humidity, "Temperature": r.temperature, "revision": r.revision}
         for r in sorted(rows, key=lambda r: r.hour_end)
+    ]  # fmt: skip
+
+
+def rows_from_records(records: list[dict]) -> list[HourRow]:
+    """Ngược lại `history_records`: dựng lại các dòng giờ đã lưu để tái hiện feature (backend_design 8.5)."""
+    return [
+        HourRow(datetime.fromisoformat(r["time"]).replace(tzinfo=LOCAL_TZ).astimezone(UTC), r["AQI"], r["pm2_5"],
+                r["pm10"], r["Temperature"], r["Humidity"], r.get("revision"))
+        for r in records
     ]  # fmt: skip
 
 

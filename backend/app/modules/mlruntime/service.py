@@ -23,3 +23,14 @@ async def model_info(session: AsyncSession, model_id: int) -> ModelInfo | None:
     if m is None:
         return None
     return ModelInfo(m.id, m.model_version, m.required_history_hours, m.summary)
+
+
+async def list_models(session: AsyncSession) -> list:
+    """Mọi phiên bản trong `ml_models` (đang dùng, có sẵn, lỗi, mất file), theo id."""
+    return await repository.all_models(session)
+
+
+async def active_sha(session: AsyncSession) -> str | None:
+    """SHA của bản active trong DB; khác SHA tiến trình đang nạp nghĩa là đang đồng bộ (MODEL_SYNCING)."""
+    active = await repository.active(session)
+    return active.bundle_sha256 if active else None

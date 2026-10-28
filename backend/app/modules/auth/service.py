@@ -278,3 +278,12 @@ def _tokens(user: User, auth_session: AuthSession, refresh_token: str, now: date
     """Phát access token mới cho phiên kèm refresh token cho cookie."""
     access, expires = security.create_access_token(user.id, auth_session.id, now, ACCESS_TTL)
     return Tokens(access, expires, refresh_token, auth_session.expires_at, auth_session.id, user)
+
+
+async def session_active(session: AsyncSession, sid: uuid.UUID, now: datetime) -> bool:
+    """Phiên còn dùng được (chưa thu hồi, chưa hết hạn, tài khoản còn bật) — kiểm tra lại stream Admin (R32)."""
+    found = await repository.session_with_user(session, sid)
+    if found is None:
+        return False
+    auth_session, user = found
+    return auth_session.revoked_at is None and auth_session.expires_at > now and user.is_active

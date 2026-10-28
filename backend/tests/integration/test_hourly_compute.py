@@ -29,12 +29,14 @@ def add_measurement(
     received_at = received_at or measured_at
     if trusted_at == "same":
         trusted_at = None if flags & QcFlag.UNTRUSTED_GATEWAY else received_at
-    cols = {"pm25": None, "pm10": None, "temperature": None, "humidity": None, "co2": None, "tvoc": None, **values}
+    cols = {"pm25": None, "pm10": None, "temperature": None, "humidity": None, "co2": None, "tvoc": None,
+            "battery_pct": None, **values}  # fmt: skip
     execute(
         engine,
         "INSERT INTO measurements (node_id, gateway_id, seq, time_source, payload_hash, measured_at, received_at, "
-        "trusted_at, superseded_at, qc_flags, pm25, pm10, temperature, humidity, co2, tvoc) VALUES "
-        "(:node, 'GW_001', 0, 'received', 1, :m, :r, :t, :s, :f, :pm25, :pm10, :temperature, :humidity, :co2, :tvoc)",
+        "trusted_at, superseded_at, qc_flags, pm25, pm10, temperature, humidity, co2, tvoc, battery_pct) VALUES "
+        "(:node, 'GW_001', 0, 'received', 1, :m, :r, :t, :s, :f, :pm25, :pm10, :temperature, :humidity, :co2, :tvoc, "
+        ":battery_pct)",
         node=node_id,
         m=measured_at,
         r=received_at,

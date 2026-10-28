@@ -11,7 +11,7 @@ from src.train import predict_with_model
 
 from app.modules.mlruntime.registry import LoadedBundle
 
-__all__ = ["InferenceDataError", "build_features", "compute_aqi", "predict"]
+__all__ = ["InferenceDataError", "build_features", "compute_aqi", "predict", "predict_from_features", "predict_offline"]
 
 
 def build_features(history: pd.DataFrame, meta: dict, t: pd.Timestamp, now: pd.Timestamp) -> pd.DataFrame:
@@ -34,3 +34,27 @@ def predict(bundle: LoadedBundle, history: pd.DataFrame, t: pd.Timestamp, now: p
         feats = cache[key]
         preds[h] = float(predict_with_model(bundle.models[h], feats[meta["feature_columns"]], meta["n_trees"])[0])
     return preds, cache
+
+
+def predict_from_features(bundle: LoadedBundle, features: list[float]) -> dict[int, float]:
+    """Dự báo mọi horizon từ hàng feature đã lưu (`forecast_inputs.features`, đúng thứ tự `feature_columns`)."""
+    preds = {}
+    for h in bundle.horizons:
+        meta = bundle.metas[h]
+        row = pd.DataFrame([features], columns=meta["feature_columns"])
+        preds[h] = float(predict_with_model(bundle.models[h], row, meta["n_trees"])[0])
+    return preds
+
+
+def predict_offline(bundle: LoadedBundle, history: pd.DataFrame, t: pd.Timestamp | None) -> tuple[pd.Timestamp, dict]:
+    """Như `python -m src.predict --csv … --t …`: dự báo trên CSV lịch sử, `t` mặc định là giờ mới nhất, **không**
+    kiểm tra độ mới so với bây giờ (dữ liệu là file kiểm tra, không phải dữ liệu trạm). Trả (t, {horizon: AQI})."""
+    preds, cache = {}, {}
+    for h in bundle.horizons:
+        meta = bundle.metas[h]
+        key = (meta["nan_policy"]["name"], meta.get("include_extra_features", False), tuple(meta["feature_columns"]))
+        if key not in cache:
+            cache[key] = build_inference_features(history, meta, t, None)
+        feats = cache[key]
+        preds[h] = float(predict_with_model(bundle.models[h], feats[meta["feature_columns"]], meta["n_trees"])[0])
+    return next(iter(cache.values()))["time"].iloc[0], preds

@@ -2,7 +2,7 @@
 
 from datetime import datetime, timedelta
 
-from sqlalchemy import ColumnElement, Row, and_, insert, or_, select, text, update
+from sqlalchemy import ColumnElement, Row, and_, func, insert, or_, select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.telemetry.models import IngestBatch, Measurement
@@ -287,3 +287,156 @@ async def bucket_means(session: AsyncSession, node_id: int, start: datetime, end
     )
     params = {"m": minutes, "node_id": node_id, "start": start, "end": end, "mask": int(EXCLUDE_MASK)}
     return list((await session.execute(stmt, params)).all())
+
+
+async def trust_gateway_data(session: AsyncSession, gateway_id: str, approved_at: datetime) -> list[Row]:
+    """Bỏ cờ UNTRUSTED_GATEWAY khỏi dữ liệu đã nhận qua Gateway và đặt trusted_at (R21: luôn ≥ received_at).
+
+    Trả các bản vừa được tin cậy (còn hiệu lực): id, node_id, measured_at, received_at, payload_hash, battery, msg_id.
+    """
+    stmt = text(
+        "UPDATE measurements SET qc_flags = qc_flags & ~CAST(:bit AS integer), "
+        "trusted_at = greatest(CAST(:at AS timestamptz), received_at) "
+        "WHERE gateway_id = :g AND qc_flags & :bit <> 0 "
+        "RETURNING id, node_id, measured_at, received_at, payload_hash, battery_pct, msg_id, qc_flags, superseded_at"
+    )
+    rows = await session.execute(stmt, {"bit": int(QcFlag.UNTRUSTED_GATEWAY), "at": approved_at, "g": gateway_id})
+    return [r for r in rows.all() if r.superseded_at is None]
+
+
+async def measurement_counts(session: AsyncSession, column: str, keys: list) -> dict:
+    """Số bản ghi còn hiệu lực và lần đo gần nhất theo `node_id` hoặc `gateway_id`: {khóa: (số, lần cuối)}."""
+    col = {"node_id": Measurement.node_id, "gateway_id": Measurement.gateway_id}[column]
+    if not keys:
+        return {}
+    stmt = (
+        select(col, func.count(), func.max(Measurement.measured_at))
+        .where(col.in_(keys), Measurement.superseded_at.is_(None))
+        .group_by(col)
+    )
+    return {k: (n, last) for k, n, last in (await session.execute(stmt)).all()}
+
+
+async def latest_batch(session: AsyncSession, gateway_id: str) -> IngestBatch | None:
+    """Batch telemetry gần nhất của Gateway (payload gốc đã bỏ secret)."""
+    stmt = (
+        select(IngestBatch)
+        .where(IngestBatch.gateway_id == gateway_id, IngestBatch.kind == "telemetry")
+        .order_by(IngestBatch.received_at.desc())
+        .limit(1)
+    )
+    return (await session.scalars(stmt)).one_or_none()
+
+
+async def admin_readings(
+    session: AsyncSession, node_id: int, start: datetime, end: datetime, offset: int, limit: int
+) -> tuple[list[Measurement], int]:
+    """Mọi số đo thô của node trong (start, end] kể cả bản bị loại/cách ly/bị thay (Admin xem cờ), mới → cũ."""
+    where = (Measurement.node_id == node_id, Measurement.measured_at > start, Measurement.measured_at <= end)
+    total = await session.scalar(select(func.count()).select_from(Measurement).where(*where))
+    stmt = (
+        select(Measurement)
+        .where(*where)
+        .order_by(Measurement.measured_at.desc(), Measurement.received_at.desc(), Measurement.id.desc())
+        .offset(offset)
+        .limit(limit)
+    )
+    return list((await session.scalars(stmt)).all()), total or 0
+
+
+async def battery_series(
+    session: AsyncSession, node_id: int, start: datetime, end: datetime, bucket_minutes: int | None
+) -> list[Row]:
+    """Chuỗi pin (time, battery) từ số đo dùng được trong (start, end], cũ → mới. Có `bucket_minutes` thì lấy
+    trung bình theo khung, nhãn = cuối khung (cùng quy ước dữ liệu giờ)."""
+    params = {"node_id": node_id, "start": start, "end": end, "mask": int(EXCLUDE_MASK)}
+    where = (
+        "FROM measurements WHERE node_id = :node_id AND measured_at > :start AND measured_at <= :end "
+        "AND qc_flags & :mask = 0 AND battery_pct IS NOT NULL"
+    )
+    if bucket_minutes is None:
+        sql = f"SELECT measured_at AS time, battery_pct::double precision AS battery {where} ORDER BY measured_at, id"
+    else:
+        params["m"] = bucket_minutes
+        sql = (
+            "SELECT time_bucket(make_interval(mins => :m), measured_at - interval '1 microsecond') "
+            f"+ make_interval(mins => :m) AS time, avg(battery_pct)::double precision AS battery {where} "
+            "GROUP BY 1 ORDER BY 1"
+        )
+    return list((await session.execute(text(sql), params)).all())
+
+
+# Trạng thái batch để lọc nhật ký: ok = 2xx không bản nào bị từ chối; partial = 2xx có bản bị từ chối; error = ≥ 400
+BATCH_STATUS = {
+    "ok": and_(IngestBatch.http_status < 300, IngestBatch.rejected == 0),
+    "partial": and_(IngestBatch.http_status < 300, IngestBatch.rejected > 0),
+    "error": IngestBatch.http_status >= 400,
+}
+
+
+async def search_batches(
+    session: AsyncSession,
+    gateway_id: str | None,
+    kind: str | None,
+    status: str | None,
+    stale: bool | None,
+    start: datetime | None,
+    end: datetime | None,
+    offset: int,
+    limit: int,
+) -> tuple[list[IngestBatch], int]:
+    """Nhật ký telemetry (ingest_batches, giữ 14 ngày), mới → cũ, phân trang."""
+    where = []
+    if gateway_id is not None:
+        where.append(IngestBatch.gateway_id == gateway_id)
+    if kind is not None:
+        where.append(IngestBatch.kind == kind)
+    if status is not None:
+        where.append(BATCH_STATUS[status])
+    if stale is not None:
+        where.append(IngestBatch.stale_suspected.is_(stale))
+    if start is not None:
+        where.append(IngestBatch.received_at > start)
+    if end is not None:
+        where.append(IngestBatch.received_at <= end)
+    total = await session.scalar(select(func.count()).select_from(IngestBatch).where(*where))
+    stmt = (
+        select(IngestBatch)
+        .where(*where)
+        .order_by(IngestBatch.received_at.desc(), IngestBatch.id.desc())
+        .offset(offset)
+        .limit(limit)
+    )
+    return list((await session.scalars(stmt)).all()), total or 0
+
+
+async def get_batch(session: AsyncSession, batch_id: int) -> IngestBatch | None:
+    """Một batch theo id (id duy nhất nhờ IDENTITY; khóa chính gồm cả received_at vì là hypertable)."""
+    return (await session.scalars(select(IngestBatch).where(IngestBatch.id == batch_id))).one_or_none()
+
+
+async def measurements_of_batch(session: AsyncSession, batch_id: int, received_at: datetime) -> list[Measurement]:
+    """Các số đo được lưu từ một batch, theo thứ tự trong payload."""
+    stmt = (
+        select(Measurement)
+        .where(Measurement.batch_id == batch_id, Measurement.received_at == received_at)
+        .order_by(Measurement.seq)
+    )
+    return list((await session.scalars(stmt)).all())
+
+
+async def ingest_stats(session: AsyncSession, since: datetime) -> dict:
+    """Thống kê ingest từ `since`: số batch, bản ghi nhận/trùng/từ chối, batch lỗi, batch nghi dữ liệu cũ."""
+    row = (
+        await session.execute(
+            text(
+                "SELECT count(*) AS batches, coalesce(sum(accepted), 0) AS accepted, "
+                "coalesce(sum(duplicates), 0) AS duplicates, coalesce(sum(rejected), 0) AS rejected, "
+                "count(*) FILTER (WHERE http_status >= 400) AS error_batches, "
+                "count(*) FILTER (WHERE stale_suspected) AS stale_batches "
+                "FROM ingest_batches WHERE received_at > :t AND kind = 'telemetry'"
+            ),
+            {"t": since},
+        )
+    ).one()
+    return {k: int(v) for k, v in row._mapping.items()}

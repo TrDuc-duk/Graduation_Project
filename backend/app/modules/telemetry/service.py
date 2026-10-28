@@ -1,6 +1,6 @@
 """Giao diện của module telemetry: lưu/tra số đo thô và log ingest."""
 
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from sqlalchemy import Row
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -119,3 +119,49 @@ async def public_raw(session: AsyncSession, node_id: int, start: datetime, end: 
 async def bucket_means(session: AsyncSession, node_id: int, start: datetime, end: datetime, minutes: int) -> list[Row]:
     """Trung bình số đo tin cậy theo khung `minutes` phút, nhãn = cuối khung."""
     return await repository.bucket_means(session, node_id, start, end, minutes)
+
+
+async def trust_gateway_data(session: AsyncSession, gateway_id: str, approved_at: datetime) -> list[Row]:
+    """Dữ liệu qua Gateway vừa được duyệt hết cách ly (mục 6.5, 14.1); trả các bản còn hiệu lực vừa được tin cậy."""
+    return await repository.trust_gateway_data(session, gateway_id, approved_at)
+
+
+async def measurement_counts(session: AsyncSession, column: str, keys: list) -> dict:
+    """{node_id hoặc gateway_id: (số bản ghi còn hiệu lực, lần đo gần nhất)}."""
+    return await repository.measurement_counts(session, column, keys)
+
+
+async def latest_batch(session: AsyncSession, gateway_id: str):
+    """Batch telemetry gần nhất của Gateway (để Admin xem payload mẫu khi duyệt)."""
+    return await repository.latest_batch(session, gateway_id)
+
+
+async def admin_readings(
+    session: AsyncSession, node_id: int, start: datetime, end: datetime, page: int, page_size: int
+) -> tuple[list, int]:
+    """Số đo thô cho Admin (kể cả bản bị loại, kèm cờ), mới → cũ, phân trang."""
+    return await repository.admin_readings(session, node_id, start, end, (page - 1) * page_size, page_size)
+
+
+async def battery_series(session: AsyncSession, node_id: int, start: datetime, end: datetime) -> list[Row]:
+    """Chuỗi pin: ≤ 2 ngày trả từng số đo, dài hơn thì trung bình theo giờ (pin đổi chậm, giữ response nhỏ)."""
+    bucket = None if end - start <= timedelta(days=2) else 60
+    return await repository.battery_series(session, node_id, start, end, bucket)
+
+
+async def search_batches(session: AsyncSession, page: int, page_size: int, **filters) -> tuple[list, int]:
+    """Nhật ký telemetry có lọc (gateway_id, kind, status, stale, start, end), mới → cũ."""
+    return await repository.search_batches(session, offset=(page - 1) * page_size, limit=page_size, **filters)
+
+
+async def batch_detail(session: AsyncSession, batch_id: int):
+    """(batch, các số đo đã lưu từ batch) hoặc None."""
+    batch = await repository.get_batch(session, batch_id)
+    if batch is None:
+        return None
+    return batch, await repository.measurements_of_batch(session, batch.id, batch.received_at)
+
+
+async def ingest_stats(session: AsyncSession, since: datetime) -> dict:
+    """Thống kê nhật ký telemetry từ `since` (Admin Tổng quan)."""
+    return await repository.ingest_stats(session, since)

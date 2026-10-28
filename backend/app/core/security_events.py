@@ -47,3 +47,33 @@ async def record(
 async def record_now(kind: str, severity: Severity, **kwargs: object) -> None:
     """Ghi sự kiện trong một transaction riêng (khi request đang bị từ chối, không có transaction nào)."""
     await run_in_transaction(lambda s: record(s, kind, severity, **kwargs))
+
+
+async def search(
+    session: AsyncSession, kind: str | None, severity: str | None, start: datetime | None, end: datetime | None,
+    offset: int, limit: int,
+) -> tuple[list, int]:  # fmt: skip
+    """Sự kiện bảo mật có lọc, mới → cũ (trang Hệ thống, 14.3)."""
+    where, params = ["true"], {"o": offset, "n": limit}
+    for col, value, op in (("kind", kind, "="), ("severity", severity, "="), ("occurred_at", start, ">"),
+                           ("occurred_at", end, "<=")):  # fmt: skip
+        if value is not None:
+            key = f"p{len(params)}"
+            where.append(f"{col} {op} :{key}")
+            params[key] = value
+    cond = " AND ".join(where)
+    total = await session.scalar(text(f"SELECT count(*) FROM security_events WHERE {cond}"), params)
+    rows = await session.execute(
+        text(
+            "SELECT id, occurred_at, kind, severity, source_ip, gateway_id, node_id, user_id, details "
+            f"FROM security_events WHERE {cond} ORDER BY occurred_at DESC, id DESC OFFSET :o LIMIT :n"
+        ),
+        params,
+    )
+    return list(rows.all()), total or 0
+
+
+async def count_since(session: AsyncSession, severity: str, since: datetime) -> int:
+    """Số sự kiện mức `severity` từ `since` (việc cần làm ở Tổng quan)."""
+    stmt = text("SELECT count(*) FROM security_events WHERE severity = :s AND occurred_at > :t")
+    return await session.scalar(stmt, {"s": severity, "t": since}) or 0

@@ -55,3 +55,8 @@ def to_local(t: datetime) -> datetime:
 def iso_local(t: datetime) -> str:
     """Chuỗi ISO 8601 giờ Việt Nam, tới giây: 2026-10-04T14:31:10+07:00 (quy ước API, backend_design 11.1)."""
     return to_local(t).replace(microsecond=0).isoformat()
+
+
+def as_utc(t: datetime) -> datetime:
+    """Thời điểm từ tham số API → UTC; không có múi giờ thì hiểu là giờ Việt Nam."""
+    return (t if t.tzinfo else t.replace(tzinfo=LOCAL_TZ)).astimezone(UTC)

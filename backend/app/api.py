@@ -7,10 +7,15 @@ from app.modules.assistant.router import router as assistant_router
 from app.modules.audit.router import router as audit_router
 from app.modules.auth.router import router as auth_router
 from app.modules.dev.router import router as dev_router
+from app.modules.devices.router_admin import router as devices_admin_router
+from app.modules.forecast.router_admin import router as forecast_admin_router
 from app.modules.ingest.router import router as device_router
+from app.modules.mlruntime.router_admin import router as models_admin_router
 from app.modules.realtime.router import router as stream_router
 from app.modules.stations.router import router as public_router
 from app.modules.system.router import router as system_router
+from app.modules.system.router_admin import router as system_admin_router
+from app.modules.telemetry.router_admin import router as telemetry_admin_router
 
 API_PREFIX = "/api/v1"
 
@@ -27,6 +32,11 @@ def include_routers(app: FastAPI) -> None:
     app.include_router(stream_router, prefix=API_PREFIX)
     app.include_router(auth_router, prefix=API_PREFIX)
     app.include_router(audit_router, prefix=API_PREFIX)
+    app.include_router(devices_admin_router, prefix=API_PREFIX)
+    app.include_router(telemetry_admin_router, prefix=API_PREFIX)
+    app.include_router(models_admin_router, prefix=API_PREFIX)
+    app.include_router(forecast_admin_router, prefix=API_PREFIX)
+    app.include_router(system_admin_router, prefix=API_PREFIX)
     if settings.enable_dev_endpoints:
         app.include_router(dev_router, prefix=API_PREFIX)
     if settings.assistant_token:

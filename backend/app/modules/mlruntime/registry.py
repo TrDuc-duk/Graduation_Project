@@ -12,6 +12,7 @@ import hashlib
 import json
 import logging
 import re
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from importlib import metadata
 from pathlib import Path
@@ -38,6 +39,10 @@ _SAME_KEYS = ("model_version", "nan_policy", "feature_columns", "required_histor
 
 class BundleInvalid(Exception):
     """Thư mục model không dùng được; `reason` ghi vào `ml_models.status_reason` và hiện ở Admin."""
+
+
+class ModelNotFound(Exception):
+    """Không có dòng `ml_models` với id này."""
 
 
 @dataclass(frozen=True)
@@ -183,17 +188,28 @@ class Registry:
         errors = {name: reason for name, (info, reason) in results.items() if info is None and name not in known}
         return ScanReport(models=models, errors=errors)
 
-    async def activate(self, model_id: int, user_id: int | None = None) -> MlModel:
-        """Kích hoạt một phiên bản `available`; NOTIFY `model_changed` cùng transaction rồi nạp lại."""
+    async def activate(
+        self, model_id: int, user_id: int | None = None,
+        on_activate: Callable[[AsyncSession, MlModel, int | None], Awaitable[None]] | None = None,
+    ) -> MlModel:  # fmt: skip
+        """Kích hoạt một phiên bản `available`; NOTIFY `model_changed` cùng transaction rồi nạp lại.
+
+        `on_activate(session, model, id bản active cũ)` chạy trong cùng transaction (vd ghi audit).
+        """
 
         async def work(session: AsyncSession) -> MlModel:
             model = await repository.get(session, model_id, for_update=True)
-            if model is None or model.status != "available":
+            if model is None:
+                raise ModelNotFound(model_id)
+            if model.status != "available":
                 raise BundleInvalid("Chỉ kích hoạt được phiên bản có trạng thái available")
+            previous = await repository.active(session)
             await repository.deactivate_all(session)
             await session.flush()
             await repository.set_active(session, model_id, timeutil.now(), user_id)
             await events.notify(session, "model_changed", {"model_id": model_id, "bundle_sha256": model.bundle_sha256})
+            if on_activate is not None:
+                await on_activate(session, model, previous.id if previous else None)
             return model
 
         model = await run_in_transaction(work)
@@ -227,6 +243,22 @@ class Registry:
             self._loaded = LoadedBundle(active.id, active.dir_name, active.bundle_sha256, models, metas)
             log.info("Đã nạp model %s (%s)", active.dir_name, active.bundle_sha256[:12])
             return self._loaded
+
+    async def load(self, model_id: int) -> LoadedBundle:
+        """Bộ model của một phiên bản bất kỳ (kể cả bản không active) để tái hiện dự báo cũ (backend_design 8.5).
+
+        Dùng bộ đang nạp nếu trùng; không thì đọc thư mục và kiểm tra SHA khớp lúc đăng ký (file bị sửa → lỗi).
+        """
+        if self._loaded is not None and self._loaded.model_id == model_id:
+            return self._loaded
+        model = await run_in_transaction(lambda s: repository.get(s, model_id))
+        if model is None:
+            raise ModelNotFound(model_id)
+        path = Path(get_settings().model_dir) / model.dir_name
+        info, models, metas = await anyio.to_thread.run_sync(inspect_bundle, path)
+        if info.bundle_sha256 != model.bundle_sha256:
+            raise BundleInvalid("File model đã thay đổi so với lúc đăng ký")
+        return LoadedBundle(model.id, model.dir_name, model.bundle_sha256, models, metas)
 
     def on_event(self, event: dict) -> None:
         """Người nghe EventHub (chạy trong event loop): đổi model ở tiến trình nào cũng nạp lại theo DB."""
