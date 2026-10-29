@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router";
@@ -45,7 +45,7 @@ describe("đăng nhập Admin", () => {
     await userEvent.type(screen.getByLabelText("Tên đăng nhập"), "admin");
     await userEvent.type(screen.getByLabelText("Mật khẩu"), "mat-khau-1234");
     await userEvent.click(screen.getByRole("button", { name: "Đăng nhập" }));
-    expect(await screen.findByTestId("where")).toHaveTextContent("/admin/nodes?status=pending");
+    await waitFor(() => expect(screen.getByTestId("where")).toHaveTextContent("/admin/nodes?status=pending"));
   });
 
   it("sai mật khẩu: thông điệp backend cạnh form, xóa ô mật khẩu", async () => {

@@ -36,6 +36,15 @@ if (typeof (window as { IntersectionObserver?: unknown }).IntersectionObserver =
   window.IntersectionObserver = NoopObserver as unknown as typeof IntersectionObserver;
 }
 
+// ResizeObserver giả (jsdom không có): Radix (vị trí popup) và ECharts dùng để đo khung
+if (typeof (window as { ResizeObserver?: unknown }).ResizeObserver === "undefined") {
+  window.ResizeObserver = class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  } as unknown as typeof ResizeObserver;
+}
+
 afterEach(() => {
   cleanup();
   reducedMotion.value = false;

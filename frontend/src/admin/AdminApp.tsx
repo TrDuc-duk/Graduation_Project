@@ -9,9 +9,17 @@ import { useAuth } from "@/admin/auth/store";
 import { AdminLayout } from "@/admin/components/layout/AdminLayout";
 import { EmptyPanel } from "@/admin/components/states";
 import { TooltipProvider } from "@/admin/components/ui/tooltip";
-import { HomePage } from "@/admin/pages/HomePage";
+import { AuditLogsPage } from "@/admin/pages/AuditLogsPage";
+import { ForecastPage } from "@/admin/pages/ForecastPage";
+import { GatewayDetailPage, GatewaysPage } from "@/admin/pages/GatewaysPage";
 import { LoginPage } from "@/admin/pages/LoginPage";
+import { NodeDetailPage } from "@/admin/pages/NodeDetailPage";
+import { NodesPage } from "@/admin/pages/NodesPage";
+import { OverviewPage } from "@/admin/pages/OverviewPage";
+import { PendingPage } from "@/admin/pages/PendingPage";
 import { ProfilePage } from "@/admin/pages/ProfilePage";
+import { SystemPage } from "@/admin/pages/SystemPage";
+import { TelemetryLogsPage } from "@/admin/pages/TelemetryLogsPage";
 
 export const REFRESH_AHEAD_MS = 60_000; // làm mới chủ động khoảng 1 phút trước khi access token hết hạn
 
@@ -47,7 +55,16 @@ export default function AdminApp() {
         <Route path="login" element={<LoginPage />} />
         <Route element={<RequireAuth />}>
           <Route element={<AdminLayout />}>
-            <Route index element={<HomePage />} />
+            <Route index element={<OverviewPage />} />
+            <Route path="devices/pending" element={<PendingPage />} />
+            <Route path="nodes" element={<NodesPage />} />
+            <Route path="nodes/:id" element={<NodeDetailPage />} />
+            <Route path="gateways" element={<GatewaysPage />} />
+            <Route path="gateways/:id" element={<GatewayDetailPage />} />
+            <Route path="forecast" element={<ForecastPage />} />
+            <Route path="telemetry-logs" element={<TelemetryLogsPage />} />
+            <Route path="system" element={<SystemPage />} />
+            <Route path="logs" element={<AuditLogsPage />} />
             <Route path="profile" element={<ProfilePage />} />
             <Route
               path="*"

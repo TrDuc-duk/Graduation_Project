@@ -41,13 +41,13 @@ test("hai tab: khôi phục phiên bằng cookie, tải lại đồng thời kh�
   const a = await context.newPage();
   await a.goto("/admin/login");
   await signIn(a);
-  await expect(a.getByRole("heading", { name: "Khu quản trị" })).toBeVisible();
+  await expect(a.getByRole("heading", { name: "Tổng quan" })).toBeVisible();
   const b = await context.newPage();
   await b.goto("/admin/profile");
   await expect(b.getByRole("heading", { name: "Tài khoản & phiên" })).toBeVisible();
 
   await Promise.all([a.reload(), b.reload()]); // hai refresh cùng lúc: Web Locks + ân hạn backend
-  await expect(a.getByRole("heading", { name: "Khu quản trị" })).toBeVisible();
+  await expect(a.getByRole("heading", { name: "Tổng quan" })).toBeVisible();
   await expect(b.getByRole("heading", { name: "Tài khoản & phiên" })).toBeVisible();
   await b.reload();
   await expect(b.getByText("Phiên này", { exact: true })).toBeVisible(); // phiên vẫn còn hiệu lực
