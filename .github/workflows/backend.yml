@@ -3,9 +3,9 @@ name: backend
 
 on:
   push:
-    paths: ["backend/**", "docker/**", "ml/ml_xgb/src/**", "xiaozhi-bridge/**", ".github/workflows/backend.yml"]
+    paths: ["backend/**", "docker/**", "ml/ml_xgb/src/**", "ml/data/dataset.csv", "xiaozhi-bridge/**", ".github/workflows/backend.yml"]
   pull_request:
-    paths: ["backend/**", "docker/**", "ml/ml_xgb/src/**", "xiaozhi-bridge/**", ".github/workflows/backend.yml"]
+    paths: ["backend/**", "docker/**", "ml/ml_xgb/src/**", "ml/data/dataset.csv", "xiaozhi-bridge/**", ".github/workflows/backend.yml"]
 
 jobs:
   test:

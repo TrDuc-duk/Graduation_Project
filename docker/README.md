@@ -24,6 +24,33 @@ Toàn bộ hệ thống chạy bằng Docker Compose trên một VPS (tham chi�
 
 Volume: `pg_data` (dữ liệu DB), `certs`, `certbot_conf`, `certbot_www`. Thư mục trên host: `models/xgb/` (model, chỉ đọc), `backups/`.
 
+## Biến `.env`
+
+Mọi bí mật chỉ nằm trong `docker/.env` (và `backend/.env` khi chạy backend ngoài Docker); cả hai bị gitignore, `.env.example` chỉ có tên biến.
+
+| Biến | Bắt buộc | Ý nghĩa |
+|---|---|---|
+| `DB_SUPERUSER_PASSWORD`, `DB_MIGRATOR_PASSWORD`, `DB_APP_PASSWORD` | Có | Mật khẩu `postgres`, `aqi_migrator` (migration), `aqi_app` (ứng dụng) |
+| `JWT_SECRET` | Có | Ký access token và dẫn xuất khóa refresh (HKDF); đổi giá trị thì mọi phiên đăng nhập mất hiệu lực |
+| `GATEWAY_SECRETS` | Có | Khóa Gateway gửi telemetry, nhiều khóa cách nhau bằng dấu phẩy khi xoay khóa; khớp `firmware/*/include/secrets.h` |
+| `PROVISION_KEY` | Có | Khóa cổng cấu hình Gateway/node (`/provision/*`) |
+| `ADMIN_USERNAME`, `ADMIN_PASSWORD` | Khi tạo admin | Chỉ `scripts.create_admin` đọc; mật khẩu ≥ 10 ký tự |
+| `DOMAIN`, `LETSENCRYPT_EMAIL`, `PUBLIC_BASE_URL` | VPS | Chứng chỉ Let's Encrypt và địa chỉ công khai; để trống `DOMAIN` khi demo LAN |
+| `ASSISTANT_TOKEN` | Không | Token của `xiaozhi-bridge` cho `/api/v1/assistant`; trống = tắt API trợ lý |
+| `WEATHER_API_KEY`, `WEATHER_CACHE_TTL_S` | Không | OpenWeatherMap cho thẻ thời tiết; trống = ẩn thẻ (503 `WEATHER_DISABLED`) |
+| `DEFAULT_LANGUAGE` | Không | `vi`/`en` khi request không gửi `Accept-Language` |
+| `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` | Không | Dành cho cảnh báo M5 (chưa triển khai) |
+| `MCP_ENDPOINT` | Khi bật Xiaozhi | URL WebSocket kèm token của console Xiaozhi |
+| `API_PORT`, `FRONTEND_PORT`, `HTTPS_PORT` | Không | Đổi cổng khi cổng mặc định đã bận |
+
+Chỉ dùng cho môi trường test (không đặt ở production): `PUBLIC_RATE_LIMIT_PER_MIN`, `LOGIN_RATE_LIMIT_PER_MIN` (mặc định 120 và 10 request/phút/IP), `SCHEDULER_ENABLED=false`, `E2E_ADMIN_PASSWORD`, `ALLOW_TEST_DB_WIPE`.
+
+## Model dự báo
+
+- Mỗi phiên bản là một thư mục con của `models/xgb/` trên host (ví dụ `models/xgb/v1-no_fill/`: 24 file `xgb_AQI_h*.json` + 24 `.meta.json` + `MANIFEST.sha256`), mount chỉ đọc vào `/models/xgb` của `api`. File model không nằm trong git.
+- Tạo bundle từ kết quả train: `cd backend && python3 -m scripts.prepare_model_bundle --name v1-no_fill` (chép đúng 48 file, ghi `MANIFEST.sha256`, đối chiếu `docker/models/v1-no_fill.sha256` đã commit; sai checksum thì dừng). Không ghi đè thư mục đã có, phiên bản mới dùng tên mới.
+- Backend quét `MODEL_DIR` khi khởi động; bản hợp lệ duy nhất được tự kích hoạt. Thêm phiên bản khi đang chạy: trang Admin **AI / Dự báo** → "Quét model" → "Kích hoạt" (chỉ tài khoản admin; ghi nhật ký thao tác).
+
 ## Chạy lần đầu trên VPS
 
 ```bash
@@ -45,11 +72,13 @@ nano docker/.env                            # điền DOMAIN, LETSENCRYPT_EMAIL,
 cd docker
 docker compose up -d db                                       # lần đầu tự chạy db/100_aqi_roles.sh
 docker compose run --rm api alembic upgrade head              # tạo bảng (dùng MIGRATION_DATABASE_URL)
-docker compose run --rm api python -m scripts.create_admin    # tài khoản admin đầu tiên
+set -a && . ./.env && set +a                                 # nạp ADMIN_USERNAME/ADMIN_PASSWORD vào shell
+docker compose run --rm -e ADMIN_USERNAME -e ADMIN_PASSWORD api python -m scripts.create_admin
 docker compose up -d --build
 docker compose run --rm nginx nginx -t                        # kiểm tra cấu hình Nginx
 ```
 
+- `create_admin` không in mật khẩu, tài khoản đã có thì không đổi gì (chạy lại an toàn). Có thể xóa `ADMIN_PASSWORD` khỏi `.env` sau khi tạo.
 - DNS của `DOMAIN` phải trỏ về VPS trước khi chạy. Certbot tự thử lại mỗi 5 phút đến khi xin được chứng chỉ, trong lúc đó Nginx dùng chứng chỉ tự ký.
 - Demo trong mạng LAN không có domain: để `DOMAIN` trống, hệ thống dùng chứng chỉ tự ký (firmware dùng `setInsecure()` nên vẫn gửi được).
 - Firmware gửi tới địa chỉ đã nạp sẵn; mở Serial Monitor (115200 baud) lúc Gateway khởi động, xem dòng `API Server`.
@@ -80,6 +109,8 @@ docker compose -f docker-compose.dev.yml up -d --build --wait api frontend
 
 Frontend ở `http://localhost:5173` (đổi bằng `FRONTEND_PORT`), Nginx chuyển `/api/` tới backend trong mạng Docker. Backend mặc định ở `http://localhost:8000` (có `/api/docs`); máy hiện tại dùng `API_PORT=8001` nên truy cập `http://localhost:8001/api/docs`. DB ở `127.0.0.1:5432`.
 
+Đăng nhập Admin: refresh token nằm trong cookie `Secure`. Trình duyệt chỉ coi `http://localhost` và `http://127.0.0.1` là ngữ cảnh an toàn nên dev trên chính máy đó vẫn đăng nhập được qua HTTP; mở từ máy khác trong LAN (`http://<IP>:5173`) thì cookie bị bỏ và phiên mất sau mỗi lần tải lại — khi đó dùng stack `docker-compose.yml` (HTTPS, chứng chỉ tự ký) hoặc SSH tunnel tới `localhost`. Tạo tài khoản admin dev: `docker compose -f docker-compose.dev.yml run --rm -e ADMIN_USERNAME -e ADMIN_PASSWORD api python -m scripts.create_admin` (sau khi `set -a && . ./.env && set +a`).
+
 Khi sửa frontend, chạy lại `docker compose -f docker-compose.dev.yml up -d --build frontend`. Muốn dùng Vite tự cập nhật khi sửa code, dừng service frontend rồi chạy `npm ci && npm run dev` trong `frontend/`; proxy Vite mặc định tới `http://127.0.0.1:8001`, đổi bằng `VITE_BACKEND_URL` nếu cần.
 
 ## HTTPS
@@ -108,6 +139,53 @@ docker compose exec -T db pg_restore -U postgres -d aqi < ../backups/<file>.dump
 docker compose exec -T db psql -U postgres -d aqi -c "SELECT timescaledb_post_restore();"
 docker compose start api
 ```
+
+## Chạy test an toàn
+
+Test backend **xóa sạch** DB mà nó trỏ tới, nên luôn dùng DB riêng `aqi_test` (cùng container `db` dev), không bao giờ dùng `aqi` đang nhận telemetry. Conftest từ chối DB không có hậu tố `_test` (trừ CI với `ALLOW_TEST_DB_WIPE=1`).
+
+Tạo `aqi_test` một lần (cùng vai trò và quyền như `db/100_aqi_roles.sh`):
+
+```bash
+cd docker && docker compose -f docker-compose.dev.yml exec -T db psql -U postgres -v ON_ERROR_STOP=1 <<'SQL'
+CREATE DATABASE aqi_test OWNER aqi_migrator;
+\c aqi_test
+CREATE EXTENSION IF NOT EXISTS timescaledb;
+CREATE EXTENSION IF NOT EXISTS postgis;
+ALTER SCHEMA public OWNER TO aqi_migrator;
+GRANT USAGE ON SCHEMA public TO aqi_app;
+ALTER DEFAULT PRIVILEGES FOR ROLE aqi_migrator IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO aqi_app;
+ALTER DEFAULT PRIVILEGES FOR ROLE aqi_migrator IN SCHEMA public GRANT USAGE, SELECT ON SEQUENCES TO aqi_app;
+SQL
+```
+
+```bash
+# Backend: unit + integration + schema + golden (tự tạo/xóa dữ liệu trong aqi_test)
+cd backend && set -a && . ../docker/.env && set +a
+export DATABASE_URL=postgresql+psycopg://aqi_app:$DB_APP_PASSWORD@localhost:5432/aqi_test
+export MIGRATION_DATABASE_URL=postgresql+psycopg://aqi_migrator:$DB_MIGRATOR_PASSWORD@localhost:5432/aqi_test
+.venv/bin/pytest -q && .venv/bin/ruff check . && .venv/bin/ruff format --check .
+
+# Frontend unit (máy không có Node thì chạy trong container cùng bản Node với image build)
+docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD/frontend:/app" -w /app node:22-bookworm-slim \
+  sh -c "npm ci && npm run build && npm run test -- --run"
+```
+
+E2E (Playwright) chạy trên backend test riêng ở cổng 8011, không trỏ vào backend dev:
+
+```bash
+# 1. Seed aqi_test (chỉ chấp nhận DB *_test) rồi chạy backend test; giá trị dưới đây chỉ dùng cho test
+cd backend && export PYTHONPATH=.:../ml/ml_xgb MODEL_DIR=../models/xgb SCHEDULER_ENABLED=false \
+  GATEWAY_SECRETS=TEST_ONLY_E2E_GATEWAY_KEY PUBLIC_RATE_LIMIT_PER_MIN=100000 LOGIN_RATE_LIMIT_PER_MIN=100000 \
+  E2E_ADMIN_PASSWORD=<mật khẩu test> JWT_SECRET=<chuỗi test ≥ 32 ký tự>   # cùng DATABASE_URL aqi_test như trên
+python -m scripts.e2e_seed && uvicorn app.main:app --host 127.0.0.1 --port 8011
+# 2. Ở terminal khác
+docker run --rm --network host -u "$(id -u):$(id -g)" -e HOME=/tmp -e VITE_BACKEND_URL=http://127.0.0.1:8011 \
+  -e E2E_HAS_MODEL=1 -e E2E_GATEWAY_SECRET=TEST_ONLY_E2E_GATEWAY_KEY -e E2E_ADMIN_PASSWORD=<mật khẩu test> \
+  -v "$PWD/frontend:/app" -w /app mcr.microsoft.com/playwright:v1.64.1-noble sh -c "npm run build && npm run test:e2e"
+```
+
+Chạy pytest backend sau E2E sẽ xóa dữ liệu seed: chạy lại `scripts.e2e_seed` trước lần E2E tiếp theo. `E2E_HAS_MODEL=0` khi không có bundle model (như CI).
 
 ## Lệnh thường dùng
 

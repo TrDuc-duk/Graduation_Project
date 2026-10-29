@@ -152,12 +152,16 @@ async def test_app_role_cannot_change_schema_or_truncate(migrated, sql):
 
 
 def test_ccs811_type_migration_preserves_compressed_readings(device_rows):
-    """Đổi kiểu TVOC vẫn giữ dữ liệu cũ và nén lại chunk đã nén."""
+    """Đổi kiểu TVOC vẫn giữ dữ liệu cũ và nén lại chunk đã nén.
+
+    Mẫu đặt 30 ngày trước: chunk 7 ngày chứa nó luôn kết thúc trước ngưỡng nén 14 ngày, nên luôn được nén (20 ngày
+    trước có ngày rơi vào chunk kết thúc sau ngưỡng → không nén → test lỗi tùy ngày chạy).
+    """
     with device_rows.begin() as conn:
         conn.execute(text(
             "INSERT INTO measurements (node_id, gateway_id, seq, time_source, payload_hash, "
             "measured_at, received_at, trusted_at, tvoc) VALUES "
-            "(1, 'GW_001', 0, 'received', 1, now()-interval '20 days', now(), now(), 1477)"
+            "(1, 'GW_001', 0, 'received', 1, now()-interval '30 days', now(), now(), 1477)"
         ))
         conn.execute(text(
             "SELECT compress_chunk(c) FROM show_chunks('measurements', older_than => interval '14 days') c"
