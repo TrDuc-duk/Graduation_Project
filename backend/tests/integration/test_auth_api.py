@@ -203,3 +203,16 @@ async def test_create_admin_script(db, monkeypatch):
         assert rows(db, "SELECT username, role FROM users") == [("chu.du_an", "admin")]
     finally:
         get_settings.cache_clear()
+
+
+async def test_login_rate_limit_is_configurable(client, admin, monkeypatch):
+    """LOGIN_RATE_LIMIT_PER_MIN đổi giới hạn đăng nhập theo IP (vd nâng cho E2E chạy nhiều phiên từ một IP)."""
+    from app.core.config import get_settings
+
+    monkeypatch.setenv("LOGIN_RATE_LIMIT_PER_MIN", "2")
+    get_settings.cache_clear()
+    try:
+        codes = [(await login(client, password="sai")).status_code for _ in range(3)]
+        assert codes == [401, 401, 429]
+    finally:
+        get_settings.cache_clear()

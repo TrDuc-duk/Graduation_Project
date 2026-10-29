@@ -8,12 +8,15 @@ import { OverviewPage } from "@/pages/OverviewPage";
 // Mỗi trang nặng một chunk riêng (Leaflet chỉ nạp ở Bản đồ; frontend_design 4)
 const MapPage = lazy(() => import("@/pages/MapPage").then((m) => ({ default: m.MapPage })));
 const HistoryPage = lazy(() => import("@/pages/HistoryPage").then((m) => ({ default: m.HistoryPage })));
+// Khu quản trị: chunk riêng (Tailwind/shadcn chỉ nạp khi vào /admin), không dùng layout công khai
+const AdminApp = lazy(() => import("@/admin/AdminApp"));
 
-/** Định tuyến các trang: Tổng quan, Bản đồ, Lịch sử; đường dẫn lạ hiện trang không tìm thấy. */
+/** Định tuyến: trang công khai (Tổng quan, Bản đồ, Lịch sử) và khu quản trị /admin; đường dẫn lạ → không tìm thấy. */
 export function App() {
   return (
     <BrowserRouter>
       <Routes>
+        <Route path="admin/*" element={<Lazy><AdminApp /></Lazy>} />
         <Route element={<AppLayout />}>
           <Route index element={<OverviewPage />} />
           <Route path="map" element={<Lazy><MapPage /></Lazy>} />

@@ -1,0 +1,137 @@
+/* Khu quản trị: Tailwind v4 + shadcn/ui, CÔ LẬP khỏi trang công khai (PLAN E3a, frontend_design §3).
+ * - Không nạp preflight (reset toàn cục); chỉ theme + utilities, mọi utility có prefix `tw:`.
+ * - Utilities không đặt trong @layer để thắng reset theo thẻ của global.css; reset riêng của Admin nằm trong
+ *   @layer admin-base nên luôn thua utilities.
+ * - Chỉ quét class trong src/admin. Biến màu/khoảng cách gắn với [data-admin] (đặt lên <body> khi khu Admin đang
+ *   mở, gỡ khi rời) nên portal (dialog, menu) gắn vào body vẫn có theme, trang công khai không bị ảnh hưởng.
+ */
+@import "tailwindcss/theme.css" layer(theme) prefix(tw);
+@import "tailwindcss/utilities.css" prefix(tw) source(none);
+@source "./";
+
+@theme inline {
+  --font-sans: "Be Vietnam Pro", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --color-background: var(--ad-background);
+  --color-foreground: var(--ad-foreground);
+  --color-card: var(--ad-card);
+  --color-card-foreground: var(--ad-card-foreground);
+  --color-popover: var(--ad-popover);
+  --color-popover-foreground: var(--ad-popover-foreground);
+  --color-primary: var(--ad-primary);
+  --color-primary-foreground: var(--ad-primary-foreground);
+  --color-secondary: var(--ad-secondary);
+  --color-secondary-foreground: var(--ad-secondary-foreground);
+  --color-muted: var(--ad-muted);
+  --color-muted-foreground: var(--ad-muted-foreground);
+  --color-accent: var(--ad-accent);
+  --color-accent-foreground: var(--ad-accent-foreground);
+  --color-destructive: var(--ad-destructive);
+  --color-border: var(--ad-border);
+  --color-input: var(--ad-input);
+  --color-ring: var(--ad-ring);
+  --color-success: var(--ad-success);
+  --color-success-soft: var(--ad-success-soft);
+  --color-warning: var(--ad-warning);
+  --color-warning-soft: var(--ad-warning-soft);
+  --color-info: var(--ad-info);
+  --color-info-soft: var(--ad-info-soft);
+  --color-danger-soft: var(--ad-danger-soft);
+  --color-sidebar: var(--ad-sidebar);
+  --color-sidebar-foreground: var(--ad-sidebar-foreground);
+  --color-sidebar-accent: var(--ad-sidebar-accent);
+  --color-sidebar-muted: var(--ad-sidebar-muted);
+  --radius-sm: calc(var(--ad-radius) - 4px);
+  --radius-md: calc(var(--ad-radius) - 2px);
+  --radius-lg: var(--ad-radius);
+  --radius-xl: calc(var(--ad-radius) + 4px);
+}
+
+/* Bảng màu Admin (DESIGN.md), tiền tố --ad- để không trùng token của trang công khai (--primary, --border…): nền sáng như trang công khai, thanh bên slate tối, nhấn xanh lá thương hiệu.
+ * Mọi cặp chữ/nền đạt tương phản ≥ 4.5:1. */
+[data-admin] {
+  --ad-radius: 0.625rem;
+  --ad-background: #f8fafc;
+  --ad-foreground: #0f172a;
+  --ad-card: #ffffff;
+  --ad-card-foreground: #0f172a;
+  --ad-popover: #ffffff;
+  --ad-popover-foreground: #0f172a;
+  --ad-primary: #15803d; /* xanh thương hiệu đậm: nút chính chữ trắng 5.0:1 */
+  --ad-primary-foreground: #ffffff;
+  --ad-secondary: #f1f5f9;
+  --ad-secondary-foreground: #0f172a;
+  --ad-muted: #f1f5f9;
+  --ad-muted-foreground: #475569;
+  --ad-accent: #dcfce7;
+  --ad-accent-foreground: #14532d;
+  --ad-destructive: #b91c1c;
+  --ad-border: #e2e8f0;
+  --ad-input: #cbd5e1;
+  --ad-ring: #15803d;
+  --ad-success: #15803d;
+  --ad-success-soft: #dcfce7;
+  --ad-warning: #b45309;
+  --ad-warning-soft: #fef3c7;
+  --ad-info: #0369a1;
+  --ad-info-soft: #e0f2fe;
+  --ad-danger-soft: #fee2e2;
+  --ad-sidebar: #0f172a;
+  --ad-sidebar-foreground: #e2e8f0;
+  --ad-sidebar-accent: #4ade80;
+  --ad-sidebar-muted: #94a3b8;
+}
+
+/* Reset tối thiểu cho phần tử trong khu Admin (thay preflight), luôn thua utilities */
+@layer admin-base {
+  [data-admin] .admin-root,
+  [data-admin] [data-slot] {
+    font-family: var(--tw-font-sans);
+    color: var(--ad-foreground);
+  }
+
+  [data-admin] .admin-root *,
+  [data-admin] [data-slot],
+  [data-admin] [data-slot] * {
+    border-color: var(--ad-border);
+    border-style: solid;
+    border-width: 0;
+  }
+
+  [data-admin] .admin-root :is(button, input, select, textarea),
+  [data-admin] [data-slot] :is(button, input, select, textarea) {
+    margin: 0;
+    padding: 0;
+    background-color: transparent;
+    color: inherit;
+    font: inherit;
+  }
+
+  [data-admin] .admin-root :is(ul, ol),
+  [data-admin] [data-slot] :is(ul, ol) {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  [data-admin] .admin-root :is(h1, h2, h3, h4, p),
+  [data-admin] [data-slot] :is(h1, h2, h3, h4, p) {
+    margin: 0;
+    font-size: inherit;
+    font-weight: inherit;
+  }
+
+  [data-admin] .admin-root a,
+  [data-admin] [data-slot] a {
+    color: inherit;
+    text-decoration: inherit;
+  }
+
+  [data-admin] .admin-root table {
+    border-collapse: collapse;
+  }
+
+  [data-admin] .admin-root :is(pre, code) {
+    font-family: var(--tw-font-mono);
+  }
+}

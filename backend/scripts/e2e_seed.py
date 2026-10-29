@@ -6,6 +6,8 @@
   không bao giờ xóa DB `aqi` đang nhận telemetry thật.
 - ST001 "Trạm Bách Khoa": trạm thật, số đo 5 phút/lần trong 26 giờ qua (giờ đã đóng có AQI giờ).
 - ST002: node đang hoạt động nhưng chưa có tọa độ — không được hiện ở trang công khai.
+- Có E2E_ADMIN_PASSWORD (mật khẩu chỉ dùng cho test): tài khoản `e2e_admin` (admin), `e2e_operator` (operator),
+  `e2e_locktest` (để thử khóa sau 5 lần sai mà không khóa tài khoản dùng cho test khác).
 - ST003 "Mô phỏng Hồ Tây": trạm mô phỏng, 120 giờ từ `ml/data/dataset.csv` dời tới giờ đóng mới nhất; có model
   (MODEL_DIR) thì chạy một lần dự báo tay để có dự báo hiện hành.
 """
@@ -25,6 +27,7 @@ from app.core import timeutil
 from app.core.config import get_settings
 from app.core.db import get_engine, run_in_transaction
 from app.core.timeutil import floor_hour, to_local
+from app.modules.auth import service as auth
 from app.modules.devices import admin as devices_admin
 from app.modules.devices import service as devices
 from app.modules.devices.models import Gateway
@@ -100,6 +103,10 @@ async def seed(now) -> dict:
         return real.id, hidden.id, sim.id
 
     real, hidden, sim = await run_in_transaction(stations)
+    password = os.environ.get("E2E_ADMIN_PASSWORD")
+    if password:
+        for name, role in (("e2e_admin", "admin"), ("e2e_operator", "operator"), ("e2e_locktest", "operator")):
+            await run_in_transaction(lambda s, n=name, r=role: auth.create_user(s, n, password, r, None, now))
     for h in range(26, -1, -1):  # đóng các giờ đã qua của trạm thật (như bước 1 của đường ống giờ)
         await hourly.close_hour(t - timedelta(hours=h), now)
     await registry.rescan()

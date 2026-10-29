@@ -10,6 +10,7 @@ from datetime import datetime
 from fastapi import APIRouter, Request, Response
 
 from app.core import ratelimit, security_events, timeutil
+from app.core.config import get_settings
 from app.core.db import run_in_transaction
 from app.core.errors import AppError
 from app.core.i18n import t
@@ -22,7 +23,6 @@ router = APIRouter(prefix="/auth", tags=["auth"])
 
 COOKIE_NAME = "aqi_refresh"
 COOKIE_PATH = "/api/v1/auth"
-LOGIN_LIMIT_PER_MIN = 10  # theo IP (backend_design 14.2)
 _FAILURE_STATUS = {"INVALID_CREDENTIALS": 401, "ACCOUNT_LOCKED": 423, "INVALID_REFRESH": 401, "SESSION_REVOKED": 401}
 
 
@@ -30,7 +30,7 @@ _FAILURE_STATUS = {"INVALID_CREDENTIALS": 401, "ACCOUNT_LOCKED": 423, "INVALID_R
 async def login(body: LoginIn, request: Request, response: Response) -> TokenOut:
     """Đăng nhập: tạo phiên, đặt cookie refresh, trả access token. Sai 5 lần trong 15 phút → khóa 15 phút (423)."""
     ip = client_ip(request)
-    if not await ratelimit.hit(f"login:ip:{ip}", LOGIN_LIMIT_PER_MIN):
+    if not await ratelimit.hit(f"login:ip:{ip}", get_settings().login_rate_limit_per_min):  # 10/phút (14.2)
         await security_events.record_now("rate_limited", "warning", source_ip=ip, scope="login")
         raise AppError("RATE_LIMITED", 429, t("errors.RATE_LIMITED", lang_of(request)))
     now = timeutil.now()

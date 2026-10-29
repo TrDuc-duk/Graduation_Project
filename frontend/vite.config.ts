@@ -1,3 +1,4 @@
+import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vitest/config";
 
@@ -7,7 +8,8 @@ const backend = process.env.VITE_BACKEND_URL ?? "http://127.0.0.1:8001";
 const proxy = { "/api": { target: backend, changeOrigin: true } };
 
 export default defineConfig({
-  plugins: [react()],
+  // Tailwind chỉ xử lý src/admin/admin.css (khu quản trị, nạp lười); trang công khai vẫn là CSS thuần
+  plugins: [react(), tailwindcss()],
   resolve: { alias: { "@": "/src" } },
   server: { host: "127.0.0.1", port: 5173, proxy },
   preview: { host: "127.0.0.1", port: 4173, proxy },

@@ -24,6 +24,8 @@ export interface SseOptions {
   onAuthError?: (status: number) => void;
   hiddenCloseMs?: number;
   limitedRetryMs?: number;
+  /** Đổi giá trị này thì đóng và mở lại kết nối (vd có access token mới cho kênh Admin). */
+  restartKey?: unknown;
 }
 
 export const HIDDEN_CLOSE_MS = 5 * 60_000; // frontend_design 5.2: tab ẩn quá 5 phút thì đóng SSE
@@ -52,6 +54,7 @@ export function useSse({
   onAuthError,
   hiddenCloseMs = HIDDEN_CLOSE_MS,
   limitedRetryMs = LIMITED_RETRY_MS,
+  restartKey,
 }: SseOptions): SseStatus {
   const [status, setStatus] = useState<SseStatus>(path ? "connecting" : "closed");
   const handlers = useRef({ onEvent, onResync, onAuthError, headers });
@@ -156,7 +159,7 @@ export function useSse({
       window.clearTimeout(limitedTimer);
       controller?.abort();
     };
-  }, [path, hiddenCloseMs, limitedRetryMs]);
+  }, [path, hiddenCloseMs, limitedRetryMs, restartKey]);
 
   return status;
 }

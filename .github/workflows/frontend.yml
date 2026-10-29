@@ -43,6 +43,8 @@ jobs:
       ALLOW_TEST_DB_WIPE: "1" # DB tạm của CI: script seed được phép xóa dữ liệu
       SCHEDULER_ENABLED: "false"
       PUBLIC_RATE_LIMIT_PER_MIN: "100000" # mọi trang E2E gọi từ một IP
+      LOGIN_RATE_LIMIT_PER_MIN: "100000"
+      E2E_ADMIN_PASSWORD: e2e-admin-password-1 # tài khoản test do scripts.e2e_seed tạo, chỉ trên DB tạm
       PYTHONPATH: .:../ml/ml_xgb
       VITE_BACKEND_URL: http://127.0.0.1:8011
       E2E_HAS_MODEL: "0" # bundle model không nằm trong git: dự báo hiện thông điệp "chưa có"
