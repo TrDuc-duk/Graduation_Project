@@ -629,30 +629,21 @@ select {
   font-variant-numeric: tabular-nums;
 }
 
-/* Dải so sánh PM2.5 với WHO */
+/* Thông tin tham khảo WHO, không mang màu cảnh báo của số đo tức thời. */
 .who-band {
   display: flex;
   align-items: center;
   gap: var(--space-3);
   padding: var(--space-3) var(--space-4);
   border-radius: var(--radius);
-  background: var(--ok-soft);
-  color: var(--text);
+  background: var(--surface-muted);
+  color: var(--text-muted);
   font-size: 0.95rem;
 }
 
 .who-band__icon {
   flex: none;
-  color: var(--ok);
-}
-
-.who-band--over {
-  background: var(--danger-soft);
-}
-
-.who-band--over .who-band__icon,
-.who-band__ratio {
-  color: var(--danger);
+  color: currentColor;
 }
 
 /* Danh sách khuyến nghị sức khỏe */

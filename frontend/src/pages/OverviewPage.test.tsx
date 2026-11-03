@@ -37,11 +37,52 @@ describe("OverviewPage", () => {
     renderPage(<OverviewPage />, "/?station=ST001");
     expect(await screen.findByTestId("aqi-hourly")).toHaveTextContent("52");
     expect(screen.getByTestId("aqi-instant")).toHaveTextContent("30");
+    expect(screen.getByTestId("aqi-current")).toHaveTextContent("52");
+    expect(screen.getByLabelText("Chỉ số chất lượng không khí").querySelector(".aqi-card__head"))
+      .toHaveStyle({ background: SCALE.items[1].color });
     expect(screen.getByText("Trung bình", { selector: ".aqi-card__level .swap__value" })).toBeInTheDocument();
     expect(screen.getByText("Cảnh báo Trung bình")).toBeInTheDocument();
     expect(screen.getByText("Khuyến nghị Trung bình")).toBeInTheDocument();
     expect(screen.queryByText("Thời tiết")).not.toBeInTheDocument();
     expect(screen.getAllByText("Cập nhật trực tiếp khi có số đo mới").length).toBeGreaterThan(0);
+  });
+
+  it("vẫn hiện ô chọn trạm khi chỉ có một trạm công khai", async () => {
+    mockApi(base({ "/public/stations": { items: [station()] } }));
+    renderPage(<OverviewPage />, "/");
+    expect(await screen.findByTestId("aqi-hourly")).toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: "Trạm" })).toHaveValue("ST001");
+  });
+
+  it("giữ ô chọn trạm trong lúc tải chi tiết trạm", async () => {
+    const fetchMock = mockApi(base());
+    const respond = fetchMock.getMockImplementation()!;
+    fetchMock.mockImplementation((input) =>
+      String(input).endsWith("/public/stations/ST001") ? new Promise<Response>(() => {}) : respond(input),
+    );
+    renderPage(<OverviewPage />, "/?station=ST001");
+    expect(await screen.findByRole("combobox", { name: "Trạm" })).toHaveValue("ST001");
+    expect(screen.getByLabelText("Đang tải dữ liệu")).toBeInTheDocument();
+  });
+
+  it("tải chi tiết lỗi: vẫn chọn được trạm khác và cập nhật đúng số liệu", async () => {
+    const fetchMock = mockApi(base({
+      "/public/stations/ST001": { status: 500, body: { error: { code: "INTERNAL", message: "Lỗi dữ liệu trạm" } } },
+      "/public/stations/ST003": station({ id: "ST003", name: "Mô phỏng Hồ Tây", hourly: { ...station().hourly!, aqi: 80 } }),
+      "/public/stations/ST003/forecast": forecast({ station_id: "ST003" }),
+      "/public/stations/ST003/weather": { status: 503, body: {} },
+      "/public/stations/ST003/series": { ...series([80]), station_id: "ST003" },
+    }));
+    renderPage(<OverviewPage />, "/?station=ST001");
+    expect(await screen.findByText("Lỗi dữ liệu trạm")).toBeInTheDocument();
+    await userEvent.selectOptions(screen.getByRole("combobox", { name: "Trạm" }), "ST003");
+    expect(await screen.findByRole("heading", { name: /Chất lượng không khí tại Mô phỏng Hồ Tây/ })).toBeInTheDocument();
+    expect(screen.getByTestId("aqi-hourly")).toHaveTextContent("80");
+    expect(screen.getByRole("combobox", { name: "Trạm" })).toHaveValue("ST003");
+    expect(screen.queryByText("Lỗi dữ liệu trạm")).not.toBeInTheDocument();
+    for (const suffix of ["", "/forecast", "/weather", "/series"]) {
+      expect(fetchMock.mock.calls.some(([url]) => new URL(url, "http://x").pathname.endsWith(`/stations/ST003${suffix}`))).toBe(true);
+    }
   });
 
   it('cảm biến không có số đo hiển thị "—", không phải 0', async () => {
@@ -58,12 +99,48 @@ describe("OverviewPage", () => {
     expect(screen.getByText("Số liệu cũ")).toBeInTheDocument();
   });
 
-  it("chưa có AQI giờ: thẻ xám ghi rõ, không lấy AQI tức thời tô thẻ chính", async () => {
-    mockApi(base({ "/public/stations/ST001": station({ hourly: null }) }));
+  it.each([
+    [0, "good"], [59, "moderate"], [120, "usg"], [170, "unhealthy"], [250, "very_unhealthy"], [350, "hazardous"],
+  ] as const)("chưa có AQI giờ: AQI tức thời %s đồng bộ số chính, màu, cảnh báo, khuyến nghị và thang", async (value, key) => {
+    const level = SCALE.items.find((l) => l.level === key)!;
+    mockApi(base({ "/public/stations/ST001": station({ hourly: null, latest: { ...station().latest!, aqi_instant: value } }) }));
     renderPage(<OverviewPage />, "/?station=ST001");
-    expect(await screen.findByText("Chưa có AQI giờ")).toBeInTheDocument();
+    expect(await screen.findByTestId("aqi-current")).toHaveTextContent(String(value));
     expect(screen.getByTestId("aqi-hourly")).toHaveTextContent("—");
+    const card = screen.getByLabelText("Chỉ số chất lượng không khí");
+    expect(card).not.toHaveClass("aqi-card--empty");
+    expect(card.querySelector(".aqi-card__head")).toHaveStyle({ background: level.color, color: level.text_color });
+    expect(within(card).getByText("AQI tức thời")).toBeInTheDocument();
+    expect(within(card).getByText(level.label)).toBeInTheDocument();
+    const alert = screen.getByText(level.alert.title).closest(".banner");
+    expect(alert).toHaveStyle({ background: level.soft, color: level.text_color, borderColor: level.color });
+    expect(alert).toHaveTextContent(`Theo AQI tức thời (${level.label})`);
+    expect(alert).not.toHaveTextContent("AQI giờ");
+    expect(screen.getByText(level.advice, { exact: true })).toBeInTheDocument();
+    expect(screen.getByText("Tham khảo theo AQI tức thời; chưa có AQI giờ.")).toBeInTheDocument();
+    const scale = screen.getByRole("list", { name: "Thang AQI Mỹ" });
+    expect(scale.querySelector('[aria-current="true"]')).toHaveTextContent(level.label);
+  });
+
+  it("không có cả AQI giờ lẫn tức thời: giữ thẻ trung tính và không tự đoán mức", async () => {
+    mockApi(base({ "/public/stations/ST001": station({ hourly: null, latest: { ...station().latest!, aqi_instant: null } }) }));
+    renderPage(<OverviewPage />, "/?station=ST001");
+    expect(await screen.findByTestId("aqi-current")).toHaveTextContent("—");
+    expect(screen.getByText("Chưa có AQI", { exact: true })).toBeInTheDocument();
     expect(screen.getByLabelText("Chỉ số chất lượng không khí")).toHaveClass("aqi-card--empty");
+    expect(screen.queryByText(/Cảnh báo Trung bình/)).not.toBeInTheDocument();
+    expect(screen.getByText("Chưa có chỉ số AQI để đưa ra khuyến nghị.")).toBeInTheDocument();
+  });
+
+  it("WHO: ngưỡng trung bình năm và 24 giờ chỉ là tham khảo, không tạo cảnh báo đỏ từ PM2.5 tức thời", async () => {
+    mockApi(base({ "/public/stations/ST001": station({ latest: { ...station().latest!, pm25: 16 } }) }));
+    renderPage(<OverviewPage />, "/?station=ST001");
+    const link = await screen.findByRole("link", { name: "WHO 2021" });
+    const band = link.closest(".who-band");
+    expect(band).not.toHaveClass("who-band--over");
+    expect(band).toHaveTextContent("trung bình năm 5 µg/m³, trung bình 24 giờ 15 µg/m³");
+    expect(band).toHaveTextContent("không áp dụng trực tiếp cho một số đo tức thời");
+    expect(screen.queryByText(/hiện tại gấp|hiện tại không vượt/)).not.toBeInTheDocument();
   });
 
   it("dự báo: 4 mốc nổi bật kèm độ tin cậy và sai số tham khảo; mở rộng đủ mốc", async () => {

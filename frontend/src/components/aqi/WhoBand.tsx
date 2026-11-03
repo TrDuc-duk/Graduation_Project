@@ -1,28 +1,15 @@
-import { CircleAlert, CircleCheck } from "lucide-react";
-import { formatNumber } from "@/lib/format";
+import { Info } from "lucide-react";
 
-// Giá trị hướng dẫn hằng năm về PM2.5 của WHO (Air Quality Guidelines 2021)
-const WHO_PM25_ANNUAL = 5;
-
-/** Dải so sánh PM2.5 hiện tại với giá trị hướng dẫn hằng năm của WHO (giống IQAir); không có PM2.5 thì ẩn. */
+/** Thông tin tham khảo WHO 2021; không so số đo tức thời với ngưỡng trung bình năm/24 giờ. */
 export function WhoBand({ pm25 }: { pm25: number | null | undefined }) {
   if (pm25 == null) return null;
-  const ratio = pm25 / WHO_PM25_ANNUAL;
-  const over = ratio > 1;
-  const Icon = over ? CircleAlert : CircleCheck;
   return (
-    <p className={`who-band ${over ? "who-band--over" : ""}`}>
-      <Icon size={20} aria-hidden="true" className="who-band__icon" />
+    <p className="who-band">
+      <Info size={20} aria-hidden="true" className="who-band__icon" />
       <span>
-        Nồng độ <strong>PM2.5</strong>{" "}
-        {over ? (
-          <>
-            hiện tại gấp <strong className="who-band__ratio">{formatNumber(ratio, 1)}</strong> lần
-          </>
-        ) : (
-          "hiện tại không vượt"
-        )}{" "}
-        giá trị hướng dẫn hằng năm về PM2.5 của WHO ({WHO_PM25_ANNUAL} µg/m³).
+        Tham khảo <a href="https://www.who.int/publications/i/item/9789240034228/" target="_blank" rel="noreferrer">WHO 2021</a>:
+        {" "}<strong>PM2.5 trung bình năm 5 µg/m³, trung bình 24 giờ 15 µg/m³.</strong>
+        {" "}Các ngưỡng này không áp dụng trực tiếp cho một số đo tức thời.
       </span>
     </p>
   );

@@ -2,6 +2,21 @@
 // (frontend_design 1, 8). Frontend không tự tính AQI và không giữ bảng màu riêng.
 import type { AqiLevel, LevelKey, StationOut } from "@/api/publicTypes";
 
+export interface StationAqi {
+  value: number | null;
+  source: "hourly" | "instant" | null;
+  level: AqiLevel | null;
+}
+
+/** Một nguồn AQI chung cho số chính, màu, cảnh báo và khuyến nghị; ưu tiên giờ đã tổng hợp. */
+export function getStationAqi(station: Pick<StationOut, "hourly" | "latest">, levels: AqiLevel[] | undefined): StationAqi {
+  const hourly = station.hourly?.aqi;
+  const instant = station.latest?.aqi_instant;
+  const source = hourly != null ? "hourly" : instant != null ? "instant" : null;
+  const value = hourly ?? instant ?? null;
+  return { value, source, level: levelByValue(levels, value) };
+}
+
 /** Mức theo mã (`hourly.level`, `forecast.items[].level`); không có thang hoặc mã → null. */
 export function levelByKey(levels: AqiLevel[] | undefined, key: LevelKey | null | undefined): AqiLevel | null {
   if (!levels || !key) return null;

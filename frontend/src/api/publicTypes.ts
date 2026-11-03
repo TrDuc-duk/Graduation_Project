@@ -4,7 +4,7 @@
 export type LevelKey = "good" | "moderate" | "usg" | "unhealthy" | "very_unhealthy" | "hazardous";
 export type Tone = "ok" | "info" | "warning" | "critical";
 
-/** Số đo tin cậy mới nhất; `aqi_instant` là AQI của một mẫu (số phụ). */
+/** Số đo tin cậy mới nhất; `aqi_instant` có thể dùng làm chỉ số tham khảo khi chưa có AQI giờ. */
 export interface LatestOut {
   measured_at: string;
   time_estimated: boolean;
@@ -18,7 +18,7 @@ export interface LatestOut {
   tvoc: number | null;
 }
 
-/** AQI giờ hiện hành (giờ đã đóng gần nhất, nhãn h = cửa sổ (h−1, h]): số chính, quyết định màu. */
+/** AQI giờ hiện hành (giờ đã đóng gần nhất, nhãn h = cửa sổ (h−1, h]): ưu tiên khi có dữ liệu. */
 export interface HourlyOut {
   hour_end: string;
   aqi: number | null;

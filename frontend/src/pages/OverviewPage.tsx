@@ -22,15 +22,15 @@ import { WeatherCard } from "@/components/weather/WeatherCard";
 import { isNotFound, useForecast, useScale, useSeries, useStation, useStations, useWeather } from "@/hooks/usePublicData";
 import { useLive } from "@/hooks/usePublicLive";
 import { useStationParam } from "@/hooks/useStationParam";
-import { isOffline, levelByKey, levelByValue } from "@/lib/aqi";
+import { getStationAqi, isOffline, levelByValue } from "@/lib/aqi";
 import { formatAge, formatDateTime } from "@/lib/format";
 
 const CHART_FORECAST_HOURS = 24; // biểu đồ nối dự báo tới +24 giờ; đủ 24 mốc (tới 72 giờ) ở bảng dự báo
 const HOUR_SERIES = { metrics: ["aqi", "pm25", "pm10", "temperature", "humidity"] as const, resolution: "hour" as const };
 
 /**
- * Trang Tổng quan kiểu IQAir cho một trạm công khai (`?station=ST001`): thẻ AQI giờ (số chính, màu và cảnh báo
- * theo thang của backend) kèm AQI tức thời, thông số đo, thời tiết, dự báo, khuyến nghị, thang AQI và biểu đồ 24 giờ
+ * Trang Tổng quan cho một trạm công khai (`?station=ST001`): ưu tiên AQI giờ, dùng AQI tức thời tham khảo khi
+ * chưa có AQI giờ. Màu, cảnh báo và khuyến nghị cùng nguồn; có thông số đo, thời tiết, dự báo và biểu đồ 24 giờ
  * nối dự báo. Không có trạm trên URL → trạm mặc định của hệ thống hoặc trạm đầu danh sách.
  */
 export function OverviewPage() {
@@ -72,6 +72,7 @@ export function OverviewPage() {
     return (
       <>
         {header()}
+        {picker}
         <LoadingSkeleton />
       </>
     );
@@ -110,13 +111,15 @@ export function OverviewPage() {
     return (
       <>
         {header()}
+        {picker}
         <ErrorState message={station.error?.message ?? "Không tải được dữ liệu trạm"} onRetry={() => void station.refetch()} />
       </>
     );
   }
 
   const st = station.data;
-  const level = st.hourly?.aqi != null ? levelByKey(levels, st.hourly.level) : null;
+  const aqi = getStationAqi(st, levels);
+  const level = aqi.level;
   return (
     <main className="overview">
       <section className="ov-hero" style={{ "--lvl-soft": level?.soft ?? "var(--surface-muted)" } as React.CSSProperties}>
@@ -127,19 +130,19 @@ export function OverviewPage() {
           </p>
           <h1>Chất lượng không khí tại {st.name}</h1>
           <p className="ov-hero__sub">
-            AQI Mỹ theo giờ là chỉ số chính
+            {aqi.source === "instant" ? "AQI tức thời theo số đo mới nhất · đang chờ AQI giờ" : "AQI Mỹ theo giờ là chỉ số chính"}
             {st.latest && ` · số đo mới nhất ${formatDateTime(st.latest.measured_at)}`}
           </p>
           <div className="ov-hero__actions">{refreshControl}</div>
         </div>
-        <AqiCard station={st} level={level} units={st.units} />
+        <AqiCard station={st} aqi={aqi} units={st.units} />
       </section>
 
-      {list.length > 1 && picker}
+      {picker}
 
       <div className="banners" aria-live="polite">
         <Banners station={st} offline={station.isRefetchError} lastSuccessAt={updatedAt} />
-        <AqiAlert level={level} />
+        <AqiAlert level={level} source={aqi.source} />
       </div>
 
       <Reveal order={0}>
@@ -166,7 +169,7 @@ export function OverviewPage() {
       <WhoBand pm25={st.latest?.pm25} />
 
       <Reveal order={2} className="ov-grid ov-grid--even">
-        <HealthAdvice level={level} stale={isOffline(st)} />
+        <HealthAdvice level={level} stale={isOffline(st)} source={aqi.source} />
         {levels && (
           <section className="card" aria-labelledby="scale-title">
             <h2 id="scale-title" className="card__title">Thang AQI Mỹ</h2>

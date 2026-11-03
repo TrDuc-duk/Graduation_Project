@@ -1,7 +1,7 @@
 import { Angry, Annoyed, Clock, Droplets, Frown, type LucideIcon, Meh, Skull, Smile, Thermometer } from "lucide-react";
-import type { AqiLevel, LevelKey, StationOut } from "@/api/publicTypes";
+import type { LevelKey, StationOut } from "@/api/publicTypes";
 import { AnimatedValue } from "@/components/motion/AnimatedValue";
-import { isOffline } from "@/lib/aqi";
+import { isOffline, type StationAqi } from "@/lib/aqi";
 import { EMPTY, formatNumber, formatTime } from "@/lib/format";
 
 // Biểu tượng khuôn mặt theo mức AQI (giống IQAir); đi kèm nhãn chữ nên không chỉ dựa vào hình
@@ -16,22 +16,22 @@ const FACES: Record<LevelKey, LucideIcon> = {
 
 interface Props {
   station: StationOut;
-  level: AqiLevel | null; // mức của AQI giờ (màu thẻ)
+  aqi: StationAqi;
   units: Record<string, string>;
 }
 
 /**
- * Thẻ AQI kiểu IQAir: số chính là **AQI giờ** (giờ đã đóng gần nhất), màu theo mức do backend trả; AQI tức thời là
- * số phụ có nhãn riêng và không bao giờ tô màu thẻ. Chưa có AQI giờ → thẻ xám; trạm mất kết nối → thẻ mờ, ghi "cũ".
+ * Ưu tiên AQI giờ; chưa có thì hiển thị AQI tức thời với nhãn tham khảo rõ ràng.
+ * Số chính và màu luôn dùng cùng nguồn AQI; trạm mất kết nối có nhãn số liệu cũ.
  */
-export function AqiCard({ station, level, units }: Props) {
+export function AqiCard({ station, aqi, units }: Props) {
   const { hourly, latest } = station;
-  const aqi = hourly?.aqi ?? null;
-  const shown = aqi !== null ? level : null;
+  const instant = aqi.source === "instant";
+  const shown = aqi.level;
   const stale = isOffline(station);
   const Face = shown ? FACES[shown.level] : Meh;
   const style = shown ? { background: shown.color, color: shown.text_color } : undefined;
-  const hourText = hourly ? `AQI giờ đến ${formatTime(Date.parse(hourly.hour_end))}` : "AQI giờ";
+  const hourText = instant ? "Tham khảo từ số đo mới nhất" : hourly ? `AQI giờ đến ${formatTime(Date.parse(hourly.hour_end))}` : "Chưa có chỉ số AQI";
 
   return (
     <section
@@ -40,27 +40,29 @@ export function AqiCard({ station, level, units }: Props) {
     >
       <div className="aqi-card__head" style={style}>
         <div className="aqi-card__box">
-          <strong data-testid="aqi-hourly">
-            <AnimatedValue value={aqi ?? EMPTY} />
+          <strong data-testid="aqi-current">
+            <span data-testid={instant ? "aqi-instant" : "aqi-hourly"}>
+              <AnimatedValue value={aqi.value ?? EMPTY} />
+            </span>
           </strong>
-          <span>AQI Mỹ</span>
+          <span>{instant ? "AQI tức thời" : "AQI Mỹ theo giờ"}</span>
         </div>
         <div className="aqi-card__level">
           <p>
-            <AnimatedValue value={shown ? shown.label : "Chưa có AQI giờ"} />
+            <AnimatedValue value={shown ? shown.label : aqi.value != null ? "Đang tải thang AQI" : "Chưa có AQI"} />
           </p>
           <small>
             {hourText}
-            {stale && aqi !== null && <span className="aqi-card__stale">Số liệu cũ</span>}
+            {stale && aqi.value !== null && <span className="aqi-card__stale">Số liệu cũ</span>}
           </small>
         </div>
         <Face className="aqi-card__face" size={40} strokeWidth={1.5} aria-hidden="true" />
       </div>
 
       <p className="aqi-card__row">
-        <span>AQI tức thời</span>
-        <span data-testid="aqi-instant">
-          <AnimatedValue value={latest?.aqi_instant ?? EMPTY} />
+        <span>{instant ? "AQI giờ (đang chờ)" : "AQI tức thời"}</span>
+        <span data-testid={instant ? "aqi-hourly" : "aqi-instant"}>
+          <AnimatedValue value={instant ? EMPTY : latest?.aqi_instant ?? EMPTY} />
         </span>
       </p>
       <p className="aqi-card__row">
