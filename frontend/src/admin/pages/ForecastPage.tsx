@@ -7,14 +7,15 @@ import { qs, useAdminQuery } from "@/admin/api/hooks";
 import type { AccuracyRow, ComparePoint, MlModel, NodeRunStatus } from "@/admin/api/types";
 import { hasRole, useAuth } from "@/admin/auth/store";
 import { ConfirmAction, NativeSelect, StatusBadge } from "@/admin/components/common";
-import { AdminPageHeader, EmptyPanel, ErrorPanel, LoadingRows } from "@/admin/components/states";
+import { AdminPageHeader, EmptyPanel, ErrorPanel, FLUSH_TABLE, LoadingRows, Notice } from "@/admin/components/states";
 import { Badge } from "@/admin/components/ui/badge";
 import { Button } from "@/admin/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/admin/components/ui/card";
+import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/admin/components/ui/card";
 import { Input } from "@/admin/components/ui/input";
 import { Label } from "@/admin/components/ui/label";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/admin/components/ui/table";
 import { MODEL_STATUS, RUN_STATUS } from "@/admin/lib/labels";
+import { cn } from "@/admin/lib/utils";
 import { SeriesChart } from "@/components/charts/SeriesChart";
 import { formatDateTime, formatNumber } from "@/lib/format";
 
@@ -51,13 +52,15 @@ function Models() {
       <CardHeader>
         <CardTitle>Model</CardTitle>
         <CardDescription>Mỗi phiên bản là một thư mục; quét lại sau khi chép phiên bản mới, rồi kích hoạt (chỉ quản trị viên).</CardDescription>
+        {isAdmin && (
+          <CardAction>
+            <Button variant="outline" size="sm" disabled={act.isPending} onClick={() => act.mutate("/admin/models/rescan")}>
+              <RefreshCw aria-hidden="true" /> Quét model
+            </Button>
+          </CardAction>
+        )}
       </CardHeader>
       <CardContent className="tw:grid tw:gap-3">
-        {isAdmin && (
-          <Button variant="outline" size="sm" className="tw:justify-self-start" disabled={act.isPending} onClick={() => act.mutate("/admin/models/rescan")}>
-            <RefreshCw aria-hidden="true" /> Quét model
-          </Button>
-        )}
         {act.isError && <ErrorPanel message={errorText(act.error)} />}
         {q.isPending && <LoadingRows rows={2} />}
         {q.isError && <ErrorPanel message={q.error.message} onRetry={() => void q.refetch()} />}
@@ -66,7 +69,7 @@ function Models() {
           const h3 = m.metrics["3"] ?? {};
           const h24 = m.metrics["24"] ?? {};
           return (
-            <article key={m.id} className="tw:flex tw:flex-wrap tw:items-start tw:justify-between tw:gap-3 tw:rounded-lg tw:border tw:p-4">
+            <article key={m.id} className={cn("tw:flex tw:flex-wrap tw:items-start tw:justify-between tw:gap-3 tw:rounded-md tw:border tw:p-4", m.is_active && "tw:border-primary/40 tw:bg-primary-soft/50")}>
               <div className="tw:grid tw:gap-1 tw:text-sm">
                 <p className="tw:flex tw:flex-wrap tw:items-center tw:gap-2 tw:font-semibold">
                   {m.dir_name} {m.is_active && <Badge>Đang dùng</Badge>} <StatusBadge code={m.status} labels={MODEL_STATUS} />
@@ -110,12 +113,14 @@ function StationStatus() {
       <CardHeader>
         <CardTitle>Trạng thái từng trạm</CardTitle>
         <CardDescription>Theo lần chạy gần nhất. "Chạy ngay" dự báo cho giờ dữ liệu mới nhất đã đóng (mỗi trạm tối đa 1 lần/phút).</CardDescription>
+        <CardAction>
+          <Button size="sm" disabled={run.isPending} onClick={() => run.mutate(null)}>
+            <Play aria-hidden="true" /> Chạy ngay tất cả
+          </Button>
+        </CardAction>
       </CardHeader>
-      <CardContent className="tw:grid tw:gap-3">
-        <Button variant="outline" size="sm" className="tw:justify-self-start" disabled={run.isPending} onClick={() => run.mutate(null)}>
-          <Play aria-hidden="true" /> Chạy ngay tất cả
-        </Button>
-        <p role="status" className="tw:text-sm tw:text-success">{notice}</p>
+      <CardContent className={cn("tw:grid tw:gap-3", FLUSH_TABLE)}>
+        <Notice message={notice} />
         {run.isError && <ErrorPanel message={errorText(run.error)} />}
         {q.isPending && <LoadingRows rows={3} />}
         {q.isError && <ErrorPanel message={q.error.message} onRetry={() => void q.refetch()} />}
@@ -133,7 +138,7 @@ function StationStatus() {
                     {s.run?.eta_hours != null ? `Thiếu ${s.run.missing_hours} giờ, đủ sau khoảng ${s.run.eta_hours} giờ` : (s.run?.reason ?? "—")}
                   </TableCell>
                   <TableCell className="tw:text-right">
-                    <Button size="sm" variant="outline" disabled={run.isPending} onClick={() => run.mutate(s.node_id)} aria-label={`Chạy ngay ${s.station_code}`}>
+                    <Button size="sm" variant="ghost" disabled={run.isPending} onClick={() => run.mutate(s.node_id)} aria-label={`Chạy ngay ${s.station_code}`}>
                       <Play aria-hidden="true" /> Chạy ngay
                     </Button>
                   </TableCell>
@@ -156,7 +161,7 @@ function Accuracy() {
         <CardTitle>Độ chính xác theo mốc (7 ngày)</CardTitle>
         <CardDescription>MAE của model so với baseline persistence (giữ nguyên AQI hiện tại); skill &gt; 0 nghĩa là model tốt hơn. Không tính trạm mô phỏng.</CardDescription>
       </CardHeader>
-      <CardContent>
+      <CardContent className={FLUSH_TABLE}>
         {q.isPending && <LoadingRows rows={3} />}
         {q.isError && <ErrorPanel message={q.error.message} onRetry={() => void q.refetch()} />}
         {q.data?.items.length === 0 && <EmptyPanel title="Chưa có cặp dự báo – thực tế">Độ chính xác có sau khi các giờ đích của dự báo đã đóng.</EmptyPanel>}
@@ -203,7 +208,7 @@ function Compare() {
     <Card>
       <CardHeader><CardTitle>Dự báo so với thực tế</CardTitle><CardDescription>Theo giờ đích, 7 ngày gần nhất, các lần dự báo được công khai.</CardDescription></CardHeader>
       <CardContent className="tw:grid tw:gap-3">
-        <div className="tw:grid tw:gap-3 tw:sm:grid-cols-2 tw:lg:max-w-xl">
+        <div className="tw:flex tw:flex-wrap tw:items-end tw:gap-3">
           <NativeSelect label="Trạm" value={nodeId} onChange={setNode}
                         options={(stations.data?.items ?? []).map((s) => ({ value: String(s.node_id), label: `${s.station_code} · ${s.name}` }))} />
           <NativeSelect label="Mốc" value={horizon} onChange={setHorizon} options={HORIZONS.map((h) => ({ value: String(h), label: `+${h} giờ` }))} />

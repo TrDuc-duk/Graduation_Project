@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { nodeBody, nodeFormErrors, nodeFormFrom } from "@/admin/components/NodeForm";
 import { calls, mockAdminApi, renderAdmin } from "@/admin/test/render";
+import { OVERVIEW as PUBLIC_OVERVIEW, SCALE, station } from "@/test/fixtures";
 import { ForecastPage } from "./ForecastPage";
 import { NodeDetailPage } from "./NodeDetailPage";
 import { OverviewPage } from "./OverviewPage";
@@ -25,9 +26,19 @@ const OVERVIEW = {
   todo: [{ kind: "pending_devices", count: 1, target: "/admin/devices/pending" }, { kind: "battery_low", count: 1, target: "/admin/nodes" }],
 };
 
+const OVERVIEW_ROUTES = (over: Record<string, unknown> = {}) => ({
+  "/admin/overview": OVERVIEW,
+  "/public/overview": PUBLIC_OVERVIEW,
+  "/public/aqi-scale": SCALE,
+  "/public/stations": { items: [station({ id: "ST001", name: "Trạm Bách Khoa" }), station({ id: "ST003", name: "Mô phỏng Hồ Tây", hourly: { ...station().hourly!, aqi: 160, level: "unhealthy" } }), station({ id: "ST004", name: "Trạm mới", hourly: null })] },
+  "/admin/nodes": page([{ id: 1, station_code: "ST001", name: "Trạm Bách Khoa", connectivity: "online", battery_pct: 15, last_seen_at: null }]),
+  "/admin/audit-logs": page([{ id: 9, occurred_at: "2026-10-29T10:00:00+07:00", user_id: 1, username: "admin", action: "node.approve", entity_type: "node", entity_id: "7", changes: null, ip: null }]),
+  ...over,
+});
+
 describe("Tổng quan", () => {
   it("việc cần làm dẫn thẳng tới trang xử lý; không có mục cảnh báo M5", async () => {
-    mockAdminApi({ "/admin/overview": OVERVIEW });
+    mockAdminApi(OVERVIEW_ROUTES());
     renderAdmin(<OverviewPage />);
     expect(await screen.findByRole("link", { name: /1 thiết bị chờ duyệt/ })).toHaveAttribute("href", "/admin/devices/pending");
     expect(screen.getByRole("link", { name: /pin yếu/ })).toHaveAttribute("href", "/admin/nodes");
@@ -35,8 +46,21 @@ describe("Tổng quan", () => {
     expect(screen.queryByText(/cảnh báo đang mở/i)).not.toBeInTheDocument();
   });
 
+  it("chỉ số chính, AQI theo trạm (ô nhiễm nhất trước, nhãn theo thang), tình trạng thiết bị và hoạt động gần đây", async () => {
+    mockAdminApi(OVERVIEW_ROUTES());
+    renderAdmin(<OverviewPage />);
+    expect(await screen.findByText("2 / 3")).toBeInTheDocument(); // node trực tuyến / đang hoạt động
+    expect(await screen.findByText("Trung bình", { selector: "span" })).toBeInTheDocument(); // AQI trung bình 52
+    const rows = within(await screen.findByRole("list", { name: "AQI giờ theo trạm" })).getAllByRole("listitem").map((li) => li.textContent);
+    expect(rows[0]).toMatch(/ST003.*160Không lành mạnh/);
+    expect(rows[2]).toMatch(/ST004.*Chưa có AQI giờ/);
+    expect(await screen.findByText("15 %")).toBeInTheDocument(); // pin của thiết bị
+    expect(await screen.findByText(/duyệt node 7/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Xem tất cả: Hoạt động gần đây" })).toHaveAttribute("href", "/admin/logs");
+  });
+
   it("lỗi tải: thông điệp backend và nút thử lại", async () => {
-    mockAdminApi({ "/admin/overview": { status: 500, body: { error: { code: "X", message: "Máy chủ lỗi" } } } });
+    mockAdminApi(OVERVIEW_ROUTES({ "/admin/overview": { status: 500, body: { error: { code: "X", message: "Máy chủ lỗi" } } } }));
     renderAdmin(<OverviewPage />);
     expect(await screen.findByRole("alert")).toHaveTextContent("Máy chủ lỗi");
     expect(screen.getByRole("button", { name: "Thử lại" })).toBeInTheDocument();

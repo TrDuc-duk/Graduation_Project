@@ -1,11 +1,8 @@
 import { useState } from "react";
 import { qs, useAdminQuery } from "@/admin/api/hooks";
 import type { AuditLog, Page } from "@/admin/api/types";
-import { JsonBlock, NativeSelect, Pagination } from "@/admin/components/common";
-import { AdminPageHeader, EmptyPanel, ErrorPanel, LoadingRows } from "@/admin/components/states";
-import { Card, CardContent } from "@/admin/components/ui/card";
-import { Input } from "@/admin/components/ui/input";
-import { Label } from "@/admin/components/ui/label";
+import { JsonBlock, NativeSelect, Pagination, SearchField } from "@/admin/components/common";
+import { AdminPageHeader, DataPanel, EmptyPanel, ErrorPanel, LoadingRows } from "@/admin/components/states";
 import { formatDateTime } from "@/lib/format";
 
 const PAGE = 50;
@@ -25,35 +22,37 @@ export function AuditLogsPage() {
   return (
     <>
       <AdminPageHeader title="Nhật ký thao tác" description="Mọi thao tác ghi của khu quản trị và đăng ký thiết bị" />
-      <Card className="tw:mb-4">
-        <CardContent className="tw:grid tw:gap-3 tw:sm:grid-cols-2">
-          <NativeSelect label="Đối tượng" value={entity} onChange={(v) => { setEntity(v); setPage(1); }} options={ENTITY} />
-          <form className="tw:grid tw:gap-1.5" onSubmit={(e) => { e.preventDefault(); setApplied(action.trim()); setPage(1); }}>
-            <Label htmlFor="audit-action">Hành động (Enter để lọc)</Label>
-            <Input id="audit-action" value={action} onChange={(e) => setAction(e.target.value)} placeholder="vd node.approve" />
-          </form>
-        </CardContent>
-      </Card>
-      {q.isPending && <LoadingRows rows={6} />}
-      {q.isError && <ErrorPanel message={q.error.message} onRetry={() => void q.refetch()} />}
-      {q.data?.items.length === 0 && <EmptyPanel title="Không có thao tác nào khớp bộ lọc" />}
-      {q.data && q.data.items.length > 0 && (
-        <>
-          <ul className="tw:grid tw:gap-2">
+      <DataPanel
+        toolbar={
+          <>
+            <NativeSelect label="Đối tượng" value={entity} onChange={(v) => { setEntity(v); setPage(1); }} options={ENTITY} />
+            <SearchField label="Hành động" value={action} onChange={setAction} onSubmit={() => { setApplied(action.trim()); setPage(1); }}
+                         placeholder="vd node.approve" className="tw:w-full tw:sm:w-72" />
+          </>
+        }
+        footer={q.data && <Pagination page={page} pageSize={PAGE} total={q.data.total} onPage={setPage} />}
+      >
+        {q.isPending && <LoadingRows rows={6} />}
+        {q.isError && <ErrorPanel message={q.error.message} onRetry={() => void q.refetch()} />}
+        {q.data?.items.length === 0 && <EmptyPanel title="Không có thao tác nào khớp bộ lọc" />}
+        {q.data && q.data.items.length > 0 && (
+          <ul className="tw:m-0! tw:divide-y">
             {q.data.items.map((l) => (
-              <li key={l.id} className="tw:rounded-lg tw:border tw:bg-card tw:p-3 tw:text-sm">
-                <p className="tw:flex tw:flex-wrap tw:gap-x-3">
-                  <span className="tw:font-mono tw:text-xs tw:font-semibold">{l.action}</span>
-                  <span>{l.entity_type ?? "—"} {l.entity_id ?? ""}</span>
-                  <span className="tw:text-muted-foreground">bởi {l.username ?? "hệ thống"} · {formatDateTime(l.occurred_at)}{l.ip ? ` · ${l.ip}` : ""}</span>
-                </p>
-                {l.changes != null && <details className="tw:mt-1"><summary className="tw:cursor-pointer tw:text-xs">Thay đổi</summary><JsonBlock value={l.changes} /></details>}
+              <li key={l.id} className="tw:grid tw:gap-1 tw:px-5 tw:py-3 tw:text-sm tw:sm:grid-cols-[10rem_1fr] tw:sm:gap-4">
+                <span className="tw:text-muted-foreground tw:tabular-nums">{formatDateTime(l.occurred_at)}</span>
+                <div className="tw:min-w-0">
+                  <p className="tw:flex tw:flex-wrap tw:items-center tw:gap-x-2">
+                    <span className="tw:rounded tw:bg-muted tw:px-1.5 tw:py-0.5 tw:font-mono tw:text-xs tw:font-semibold">{l.action}</span>
+                    <span>{l.entity_type ?? "—"} {l.entity_id ?? ""}</span>
+                    <span className="tw:text-muted-foreground">bởi {l.username ?? "hệ thống"}{l.ip ? ` · ${l.ip}` : ""}</span>
+                  </p>
+                  {l.changes != null && <details className="tw:mt-1"><summary className="tw:cursor-pointer tw:text-xs tw:text-muted-foreground tw:hover:text-foreground">Thay đổi</summary><JsonBlock value={l.changes} /></details>}
+                </div>
               </li>
             ))}
           </ul>
-          <Pagination page={page} pageSize={PAGE} total={q.data.total} onPage={setPage} />
-        </>
-      )}
+        )}
+      </DataPanel>
     </>
   );
 }

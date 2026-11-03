@@ -7,12 +7,13 @@ import { qs, useAdminQuery } from "@/admin/api/hooks";
 import type { Health, JobRun, OutboxEvent, Page, SecurityEvent } from "@/admin/api/types";
 import { hasRole, useAuth } from "@/admin/auth/store";
 import { ConfirmAction, formatBytes, JsonBlock, KeyValues, NativeSelect, Pagination, Stat, StatusBadge } from "@/admin/components/common";
-import { AdminPageHeader, EmptyPanel, ErrorPanel, LoadingRows } from "@/admin/components/states";
+import { AdminPageHeader, DataPanel, EmptyPanel, ErrorPanel, FLUSH_TABLE, LoadingRows, Notice } from "@/admin/components/states";
 import { Button } from "@/admin/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/admin/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/admin/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/admin/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/admin/components/ui/tabs";
 import { OUTBOX_STATUS, SEVERITY } from "@/admin/lib/labels";
+import { cn } from "@/admin/lib/utils";
 import { formatDateTime } from "@/lib/format";
 
 const PAGE = 50;
@@ -24,7 +25,7 @@ export function SystemPage() {
     <>
       <AdminPageHeader title="Hệ thống" description="Sức khỏe tiến trình và cơ sở dữ liệu, job nền, bảo mật, hàng đợi" />
       <Health />
-      <Tabs defaultValue="jobs" className="tw:mt-4">
+      <Tabs defaultValue="jobs" className="tw:mt-6 tw:gap-3">
         <TabsList>
           <TabsTrigger value="jobs">Job</TabsTrigger>
           <TabsTrigger value="security">Bảo mật</TabsTrigger>
@@ -56,12 +57,15 @@ function Health() {
       </div>
       <Card>
         <CardHeader><CardTitle>Tiến trình</CardTitle></CardHeader>
-        <CardContent className="tw:grid tw:gap-4">
+        <CardContent className={cn("tw:grid tw:gap-4", FLUSH_TABLE)}>
           <KeyValues items={[
             ["Phiên bản", h.version], ["Tiến trình", h.process_id], ["Vai trò", h.app_role], ["Thời gian chạy", hours(h.uptime_s)],
             ["TimescaleDB / PostGIS", `${h.db.extensions.timescaledb ?? "thiếu"} / ${h.db.extensions.postgis ?? "thiếu"}`],
             ["Lịch job", h.scheduler.active_here ? (h.scheduler.running ? "Đang chạy ở tiến trình này" : "Chưa chạy") : "Chạy ở tiến trình worker"],
           ]} />
+          {h.scheduler.jobs.length === 0 ? (
+            <p className="tw:text-sm tw:text-muted-foreground">Tiến trình này không chạy job nền nên không có lần chạy nào để hiện.</p>
+          ) : (
           <Table>
             <TableHeader><TableRow><TableHead>Job</TableHead><TableHead>Lần gần nhất</TableHead><TableHead>Kết thúc</TableHead><TableHead>Thành công gần nhất</TableHead></TableRow></TableHeader>
             <TableBody>
@@ -71,11 +75,12 @@ function Health() {
               ))}
             </TableBody>
           </Table>
+          )}
           <details>
-            <summary className="tw:cursor-pointer tw:text-sm tw:font-medium">Dung lượng từng bảng</summary>
-            <ul className="tw:mt-2 tw:grid tw:gap-1 tw:text-sm">
+            <summary className="tw:cursor-pointer tw:text-sm tw:font-medium tw:text-muted-foreground tw:hover:text-foreground">Dung lượng từng bảng</summary>
+            <ul className="tw:mt-2 tw:grid tw:divide-y tw:text-sm">
               {h.tables.map((t) => (
-                <li key={t.table} className="tw:flex tw:justify-between tw:gap-3"><span className="tw:font-mono tw:text-xs">{t.table}</span>
+                <li key={t.table} className="tw:flex tw:justify-between tw:gap-3 tw:py-1.5"><span className="tw:font-mono tw:text-xs">{t.table}</span>
                   <span className="tw:tabular-nums">{formatBytes(t.bytes)}{t.chunks != null && ` · ${t.compressed_chunks}/${t.chunks} chunk nén`}</span></li>
               ))}
             </ul>
@@ -91,15 +96,14 @@ function Jobs() {
   const [page, setPage] = useState(1);
   const q = useAdminQuery<Page<JobRun>>("system", `/admin/system/jobs${qs({ status, page, page_size: PAGE })}`);
   return (
-    <Card>
-      <CardHeader><CardTitle>Lịch sử job</CardTitle></CardHeader>
-      <CardContent className="tw:grid tw:gap-3">
-        <div className="tw:max-w-56"><NativeSelect label="Kết quả" value={status} onChange={(v) => { setStatus(v); setPage(1); }}
-          options={[{ value: "", label: "Tất cả" }, { value: "ok", label: "Thành công" }, { value: "error", label: "Lỗi" }, { value: "skipped", label: "Bỏ qua" }]} /></div>
+    <DataPanel title="Lịch sử job"
+               toolbar={<NativeSelect label="Kết quả" value={status} onChange={(v) => { setStatus(v); setPage(1); }}
+                 options={[{ value: "", label: "Tất cả" }, { value: "ok", label: "Thành công" }, { value: "error", label: "Lỗi" }, { value: "skipped", label: "Bỏ qua" }]} />}
+               footer={q.data && q.data.items.length > 0 && <Pagination page={page} pageSize={PAGE} total={q.data.total} onPage={setPage} />}>
         {q.isPending && <LoadingRows />}
+        {q.isError && <ErrorPanel message={q.error.message} onRetry={() => void q.refetch()} />}
         {q.data?.items.length === 0 && <EmptyPanel title="Không có lần chạy nào" />}
         {q.data && q.data.items.length > 0 && (
-          <>
             <Table>
               <TableHeader><TableRow><TableHead>Job</TableHead><TableHead>Kết quả</TableHead><TableHead>Bắt đầu</TableHead><TableHead>Lỗi</TableHead></TableRow></TableHeader>
               <TableBody>
@@ -109,11 +113,8 @@ function Jobs() {
                 ))}
               </TableBody>
             </Table>
-            <Pagination page={page} pageSize={PAGE} total={q.data.total} onPage={setPage} />
-          </>
         )}
-      </CardContent>
-    </Card>
+    </DataPanel>
   );
 }
 
@@ -122,15 +123,14 @@ function Security() {
   const [page, setPage] = useState(1);
   const q = useAdminQuery<Page<SecurityEvent>>("system", `/admin/system/security-events${qs({ severity, page, page_size: PAGE })}`);
   return (
-    <Card>
-      <CardHeader><CardTitle>Sự kiện bảo mật</CardTitle><CardDescription>Đăng nhập sai, khóa tài khoản, dùng lại refresh token, thiết bị lạ, sai khóa Gateway, vượt giới hạn.</CardDescription></CardHeader>
-      <CardContent className="tw:grid tw:gap-3">
-        <div className="tw:max-w-56"><NativeSelect label="Mức" value={severity} onChange={(v) => { setSeverity(v); setPage(1); }}
-          options={[{ value: "", label: "Tất cả" }, ...Object.entries(SEVERITY).map(([value, label]) => ({ value, label }))]} /></div>
+    <DataPanel title="Sự kiện bảo mật" description="Đăng nhập sai, khóa tài khoản, dùng lại refresh token, thiết bị lạ, sai khóa Gateway, vượt giới hạn."
+               toolbar={<NativeSelect label="Mức" value={severity} onChange={(v) => { setSeverity(v); setPage(1); }}
+                 options={[{ value: "", label: "Tất cả" }, ...Object.entries(SEVERITY).map(([value, label]) => ({ value, label }))]} />}
+               footer={q.data && q.data.items.length > 0 && <Pagination page={page} pageSize={PAGE} total={q.data.total} onPage={setPage} />}>
         {q.isPending && <LoadingRows />}
+        {q.isError && <ErrorPanel message={q.error.message} onRetry={() => void q.refetch()} />}
         {q.data?.items.length === 0 && <EmptyPanel title="Không có sự kiện nào" />}
         {q.data && q.data.items.length > 0 && (
-          <>
             <Table>
               <TableHeader><TableRow><TableHead>Lúc</TableHead><TableHead>Loại</TableHead><TableHead>Mức</TableHead><TableHead>Nguồn</TableHead></TableRow></TableHeader>
               <TableBody>
@@ -141,22 +141,17 @@ function Security() {
                 ))}
               </TableBody>
             </Table>
-            <Pagination page={page} pageSize={PAGE} total={q.data.total} onPage={setPage} />
-          </>
         )}
-      </CardContent>
-    </Card>
+    </DataPanel>
   );
 }
 
 function Pipeline() {
   const q = useAdminQuery<{ latest_hour: string | null; steps: string[]; pending: { hour_end: string; closed_at: string | null; eval_done_at: string | null; forecast_done_at: string | null; attempts: number; last_error: string | null }[] }>("system", "/admin/system/pipeline");
   return (
-    <Card>
-      <CardHeader><CardTitle>Đường ống theo giờ</CardTitle><CardDescription>Các giờ chưa chạy xong mọi bước (đóng giờ, đối chiếu, dự báo) hoặc đang lỗi.</CardDescription></CardHeader>
-      <CardContent className="tw:grid tw:gap-3">
+    <DataPanel title="Đường ống theo giờ" description={q.data ? `Các giờ chưa chạy xong mọi bước (đóng giờ, đối chiếu, dự báo) hoặc đang lỗi. Giờ mới nhất đã ghi nhận: ${formatDateTime(q.data.latest_hour)}.` : "Các giờ chưa chạy xong mọi bước (đóng giờ, đối chiếu, dự báo) hoặc đang lỗi."}>
         {q.isPending && <LoadingRows />}
-        {q.data && <p className="tw:text-sm tw:text-muted-foreground">Giờ mới nhất đã ghi nhận: {formatDateTime(q.data.latest_hour)}</p>}
+        {q.isError && <ErrorPanel message={q.error.message} onRetry={() => void q.refetch()} />}
         {q.data?.pending.length === 0 && <EmptyPanel title="Mọi giờ đã xử lý xong" />}
         {q.data && q.data.pending.length > 0 && (
           <Table>
@@ -164,14 +159,13 @@ function Pipeline() {
             <TableBody>
               {q.data.pending.map((p) => (
                 <TableRow key={p.hour_end}><TableCell>{formatDateTime(p.hour_end)}</TableCell>
-                  {[p.closed_at, p.eval_done_at, p.forecast_done_at].map((d, i) => <TableCell key={i}>{d ? "Xong" : "Chưa"}</TableCell>)}
+                  {[p.closed_at, p.eval_done_at, p.forecast_done_at].map((d, i) => <TableCell key={i}><StatusBadge code={d ? "ok" : "pending"} labels={{ ok: "Xong", pending: "Chưa" }} /></TableCell>)}
                   <TableCell className="tw:text-xs">{p.attempts}{p.last_error ? ` · ${p.last_error}` : ""}</TableCell></TableRow>
               ))}
             </TableBody>
           </Table>
         )}
-      </CardContent>
-    </Card>
+    </DataPanel>
   );
 }
 
@@ -190,20 +184,19 @@ function Outbox() {
     },
   });
   return (
-    <Card>
-      <CardHeader><CardTitle>Outbox</CardTitle><CardDescription>Sự kiện xử lý nền; lỗi quá 10 lần thì dừng ở trạng thái "Lỗi". Chạy lại chỉ dành cho quản trị viên.</CardDescription></CardHeader>
-      <CardContent className="tw:grid tw:gap-3">
-        <div className="tw:max-w-56"><NativeSelect label="Trạng thái" value={status} onChange={(v) => { setStatus(v); setPage(1); }}
-          options={Object.entries(OUTBOX_STATUS).map(([value, label]) => ({ value, label }))} /></div>
-        <p role="status" className="tw:text-sm tw:text-success">{notice}</p>
+    <DataPanel title="Outbox" description='Sự kiện xử lý nền; lỗi quá 10 lần thì dừng ở trạng thái "Lỗi". Chạy lại chỉ dành cho quản trị viên.'
+               toolbar={<NativeSelect label="Trạng thái" value={status} onChange={(v) => { setStatus(v); setPage(1); }}
+                 options={Object.entries(OUTBOX_STATUS).map(([value, label]) => ({ value, label }))} />}
+               footer={q.data && q.data.items.length > 0 && <Pagination page={page} pageSize={PAGE} total={q.data.total} onPage={setPage} />}>
+        <Notice message={notice} />
         {retry.isError && <ErrorPanel message={retry.error instanceof ApiError ? retry.error.message : "Không chạy lại được"} />}
         {q.isPending && <LoadingRows />}
+        {q.isError && <ErrorPanel message={q.error.message} onRetry={() => void q.refetch()} />}
         {q.data?.items.length === 0 && <EmptyPanel title="Không có sự kiện nào" />}
         {q.data && q.data.items.length > 0 && (
-          <>
-            <ul className="tw:grid tw:gap-3">
+            <ul className="tw:m-0! tw:divide-y">
               {q.data.items.map((e) => (
-                <li key={e.id} className="tw:grid tw:gap-2 tw:rounded-lg tw:border tw:p-3">
+                <li key={e.id} className="tw:grid tw:gap-2 tw:px-5 tw:py-3">
                   <div className="tw:flex tw:flex-wrap tw:items-center tw:justify-between tw:gap-2 tw:text-sm">
                     <span><span className="tw:font-mono tw:text-xs">#{e.id} {e.kind}</span> · <StatusBadge code={e.status} labels={OUTBOX_STATUS} /> · {e.attempts} lần thử · {formatDateTime(e.created_at)}</span>
                     {isAdmin && e.status === "failed" && (
@@ -213,14 +206,11 @@ function Outbox() {
                     )}
                   </div>
                   {e.last_error && <p className="tw:text-xs tw:text-destructive">{e.last_error}</p>}
-                  <details><summary className="tw:cursor-pointer tw:text-xs">Payload</summary><JsonBlock value={e.payload} /></details>
+                  <details><summary className="tw:cursor-pointer tw:text-xs tw:text-muted-foreground tw:hover:text-foreground">Payload</summary><JsonBlock value={e.payload} /></details>
                 </li>
               ))}
             </ul>
-            <Pagination page={page} pageSize={PAGE} total={q.data.total} onPage={setPage} />
-          </>
         )}
-      </CardContent>
-    </Card>
+    </DataPanel>
   );
 }

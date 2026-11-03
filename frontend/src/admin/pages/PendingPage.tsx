@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Check, Inbox, Router, Trash2, X } from "lucide-react";
+import { Check, Inbox, RadioTower, Router, Trash2, X } from "lucide-react";
 import { useState } from "react";
 import { ApiError } from "@/api/client";
 import { adminKeys, adminRequest } from "@/admin/api/client";
@@ -8,7 +8,7 @@ import type { Pending } from "@/admin/api/types";
 import { ConfirmAction, JsonBlock } from "@/admin/components/common";
 import { type LatLng, LocationPicker } from "@/admin/components/LocationPicker";
 import { NodeForm, nodeFormFrom } from "@/admin/components/NodeForm";
-import { AdminPageHeader, EmptyPanel, ErrorPanel, LoadingRows } from "@/admin/components/states";
+import { AdminPageHeader, EmptyPanel, ErrorPanel, FLUSH_TABLE, LoadingRows, Notice } from "@/admin/components/states";
 import { Button } from "@/admin/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/admin/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/admin/components/ui/dialog";
@@ -40,21 +40,21 @@ export function PendingPage() {
   return (
     <>
       <AdminPageHeader title="Thiết bị chờ duyệt" description="Dữ liệu qua Gateway chưa duyệt bị cách ly; duyệt xong thì được tính vào dữ liệu giờ và dự báo." />
-      <p role="status" className="tw:mb-3 tw:text-sm tw:text-success">{notice}</p>
-      {action.isError && <div className="tw:mb-3"><ErrorPanel message={errorText(action.error)} /></div>}
+      <Notice message={notice} />
+      {action.isError && <div className="tw:mb-4"><ErrorPanel message={errorText(action.error)} /></div>}
       {q.isPending && <LoadingRows />}
       {q.isError && <ErrorPanel message={q.error.message} onRetry={() => void q.refetch()} />}
       {q.data && q.data.gateways.length === 0 && q.data.nodes.length === 0 && (
-        <EmptyPanel icon={Inbox} title="Không có thiết bị chờ duyệt">Thiết bị lạ gửi dữ liệu sẽ xuất hiện ở đây.</EmptyPanel>
+        <Card><EmptyPanel icon={Inbox} title="Không có thiết bị chờ duyệt">Thiết bị lạ gửi dữ liệu sẽ xuất hiện ở đây.</EmptyPanel></Card>
       )}
       {q.data && q.data.gateways.length > 0 && (
         <Card className="tw:mb-5">
           <CardHeader>
-            <CardTitle className="tw:flex tw:items-center tw:gap-2"><Router className="tw:size-4" aria-hidden="true" /> Gateway</CardTitle>
+            <CardTitle className="tw:flex tw:items-center tw:gap-2"><Router className="tw:size-4" aria-hidden="true" /> Gateway <span className="tw:text-sm tw:font-normal tw:text-muted-foreground">({q.data.gateways.length})</span></CardTitle>
           </CardHeader>
           <CardContent className="tw:grid tw:gap-4">
             {q.data.gateways.map((g) => (
-              <article key={g.id} className="tw:grid tw:gap-3 tw:rounded-lg tw:border tw:p-4">
+              <article key={g.id} className="tw:grid tw:gap-3 tw:rounded-md tw:border tw:p-4">
                 <header className="tw:flex tw:flex-wrap tw:items-start tw:justify-between tw:gap-2">
                   <div>
                     <h2 className="tw:font-semibold">{g.id} · {g.name}</h2>
@@ -78,7 +78,7 @@ export function PendingPage() {
                 </header>
                 {g.sample_payload != null && (
                   <details>
-                    <summary className="tw:cursor-pointer tw:text-sm tw:font-medium">Payload mẫu (đã bỏ secret)</summary>
+                    <summary className="tw:cursor-pointer tw:text-sm tw:text-muted-foreground tw:hover:text-foreground">Payload mẫu (đã bỏ secret)</summary>
                     <JsonBlock value={g.sample_payload} />
                   </details>
                 )}
@@ -90,10 +90,10 @@ export function PendingPage() {
       {q.data && q.data.nodes.length > 0 && (
         <Card>
           <CardHeader>
-            <CardTitle>Node</CardTitle>
+            <CardTitle className="tw:flex tw:items-center tw:gap-2"><RadioTower className="tw:size-4" aria-hidden="true" /> Node <span className="tw:text-sm tw:font-normal tw:text-muted-foreground">({q.data.nodes.length})</span></CardTitle>
             <CardDescription>Đặt tên, vị trí và thông tin trạm khi duyệt; node chỉ lên trang công khai khi có tọa độ.</CardDescription>
           </CardHeader>
-          <CardContent>
+          <CardContent className={FLUSH_TABLE}>
             <Table>
               <TableHeader>
                 <TableRow>
@@ -113,7 +113,7 @@ export function PendingPage() {
                     <TableCell>{formatDateTime(n.first_data_at)}</TableCell>
                     <TableCell>{formatDateTime(n.last_measured_at)}</TableCell>
                     <TableCell className="tw:text-right tw:tabular-nums">{n.records.toLocaleString("vi-VN")}</TableCell>
-                    <TableCell className="tw:flex tw:justify-end tw:gap-2">
+                    <TableCell><div className="tw:flex tw:justify-end tw:gap-2">
                       <ApproveNode label={`${n.station_code} · ${n.device_code}`} name={n.name} pending={action.isPending}
                                    error={action.isError ? errorText(action.error) : null}
                                    onApprove={(body) => action.mutate({ path: `/admin/nodes/${n.id}/approve`, body, done: `Đã duyệt ${n.station_code}.` })} />
@@ -125,7 +125,7 @@ export function PendingPage() {
                         destructive
                         onConfirm={() => action.mutate({ path: `/admin/nodes/${n.id}/retire`, done: `Đã ngưng hoạt động ${n.station_code}.` })}
                       />
-                    </TableCell>
+                    </div></TableCell>
                   </TableRow>
                 ))}
               </TableBody>
@@ -163,8 +163,13 @@ function ApproveGateway({ gatewayId, name, locationDesc, pending, onApprove }: {
         <div className="tw:grid tw:gap-4">
           <div className="tw:grid tw:gap-1.5"><Label htmlFor="gw-name">Tên</Label><Input id="gw-name" value={n} onChange={(e) => setN(e.target.value)} /></div>
           <div className="tw:grid tw:gap-1.5"><Label htmlFor="gw-loc">Mô tả vị trí</Label><Input id="gw-loc" value={loc} onChange={(e) => setLoc(e.target.value)} /></div>
-          <LocationPicker value={pos} onChange={setPos} />
-          <Button onClick={submit} disabled={pending || (pos.lat == null) !== (pos.lng == null)}>Duyệt Gateway</Button>
+          <fieldset className="tw:grid tw:gap-2">
+            <legend className="tw:mb-1 tw:text-sm tw:font-medium">Vị trí trên bản đồ (tùy chọn)</legend>
+            <LocationPicker value={pos} onChange={setPos} />
+          </fieldset>
+          <div className="tw:flex tw:justify-end tw:border-t tw:pt-4">
+            <Button onClick={submit} disabled={pending || (pos.lat == null) !== (pos.lng == null)}>Duyệt Gateway</Button>
+          </div>
         </div>
       </DialogContent>
     </Dialog>

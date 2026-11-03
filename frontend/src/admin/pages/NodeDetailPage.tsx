@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, Pencil, PowerOff, Trash2 } from "lucide-react";
+import { Pencil, PowerOff, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { ApiError } from "@/api/client";
@@ -9,7 +9,7 @@ import type { ForecastRun, NodeDetail, Page, Reading } from "@/admin/api/types";
 import { hasRole, useAuth } from "@/admin/auth/store";
 import { ConfirmAction, KeyValues, Pagination, StatusBadge } from "@/admin/components/common";
 import { NodeForm, nodeFormFrom } from "@/admin/components/NodeForm";
-import { AdminPageHeader, EmptyPanel, ErrorPanel, LoadingRows } from "@/admin/components/states";
+import { AdminPageHeader, DataPanel, EmptyPanel, ErrorPanel, LoadingRows, Notice } from "@/admin/components/states";
 import { Button } from "@/admin/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/admin/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/admin/components/ui/dialog";
@@ -49,10 +49,8 @@ function Detail({ node: n }: { node: NodeDetail }) {
   const canDelete = hasRole(user, ["admin"]) && !n.first_data_at && n.status !== "retired";
   return (
     <>
-      <Link to="/admin/nodes" className="tw:mb-2 tw:inline-flex tw:items-center tw:gap-1 tw:text-sm tw:text-muted-foreground tw:hover:text-foreground">
-        <ArrowLeft className="tw:size-4" aria-hidden="true" /> Danh sách node
-      </Link>
       <AdminPageHeader
+        back={{ to: "/admin/nodes", label: "Danh sách node" }}
         title={`${n.station_code} · ${n.name}`}
         description={<span className="tw:flex tw:flex-wrap tw:items-center tw:gap-2">{n.device_code} · địa chỉ LoRa {n.lora_addr}<StatusBadge code={n.status} labels={NODE_STATUS} /><StatusBadge code={n.connectivity} labels={CONNECTIVITY} />{n.is_simulated && <StatusBadge code="info" labels={{ info: "Mô phỏng" }} />}</span>}
         actions={
@@ -75,7 +73,7 @@ function Detail({ node: n }: { node: NodeDetail }) {
                              onConfirm={() => write.mutate({ path: `/admin/nodes/${n.id}/retire`, done: `Đã ngưng hoạt động ${n.station_code}.` })} />
             )}
             {canDelete && (
-              <ConfirmAction trigger={<Button variant="outline" size="sm" className="tw:text-destructive"><Trash2 aria-hidden="true" /> Xóa</Button>}
+              <ConfirmAction trigger={<Button variant="outline" size="sm" className="tw:border-destructive/40 tw:text-destructive tw:hover:bg-danger-soft tw:hover:text-destructive"><Trash2 aria-hidden="true" /> Xóa</Button>}
                              title={`Xóa hẳn ${n.station_code}?`} description="Chỉ xóa được node chưa từng có dữ liệu. Thao tác không hoàn tác."
                              confirmLabel="Xóa hẳn" destructive
                              onConfirm={() => write.mutate({ path: `/admin/nodes/${n.id}`, method: "DELETE", done: "Đã xóa node.", after: () => navigate("/admin/nodes") })} />
@@ -83,8 +81,8 @@ function Detail({ node: n }: { node: NodeDetail }) {
           </>
         }
       />
-      <p role="status" className="tw:mb-3 tw:text-sm tw:text-success">{notice}</p>
-      {write.isError && !edit && <div className="tw:mb-3"><ErrorPanel message={errorText(write.error)} /></div>}
+      <Notice message={notice} />
+      {write.isError && !edit && <div className="tw:mb-4"><ErrorPanel message={errorText(write.error)} /></div>}
 
       <div className="tw:grid tw:grid-cols-1 tw:gap-4 tw:xl:grid-cols-2">
         <Card>
@@ -120,9 +118,9 @@ function Sensors({ node, onToggle }: { node: NodeDetail; onToggle: (sensor: stri
       <CardHeader><CardTitle>Cảm biến</CardTitle><CardDescription>Tắt cảm biến hỏng để số đo của nó không gây cảnh báo.</CardDescription></CardHeader>
       <CardContent>
         {node.sensors.length === 0 ? <EmptyPanel title="Chưa có số đo của cảm biến nào" /> : (
-          <ul className="tw:grid tw:gap-3">
+          <ul className="tw:grid tw:divide-y">
             {node.sensors.map((s) => (
-              <li key={s.sensor} className="tw:flex tw:flex-wrap tw:items-center tw:justify-between tw:gap-2">
+              <li key={s.sensor} className="tw:flex tw:flex-wrap tw:items-center tw:justify-between tw:gap-2 tw:py-3 tw:first:pt-0 tw:last:pb-0">
                 <span>
                   <span className="tw:font-medium">{SENSOR_NAME[s.sensor] ?? s.sensor}</span>{" "}
                   <StatusBadge code={s.health} labels={SENSOR_HEALTH} />
@@ -188,9 +186,9 @@ function ForecastRuns({ nodeId }: { nodeId: number }) {
         {q.isPending && <LoadingRows rows={2} />}
         {q.data && q.data.items.length === 0 && <p className="tw:text-sm tw:text-muted-foreground">Chưa có lần chạy dự báo.</p>}
         {q.data && q.data.items.length > 0 && (
-          <ul className="tw:grid tw:gap-2 tw:text-sm">
+          <ul className="tw:grid tw:divide-y tw:text-sm">
             {q.data.items.map((r) => (
-              <li key={r.id} className="tw:flex tw:flex-wrap tw:items-center tw:gap-2">
+              <li key={r.id} className="tw:flex tw:flex-wrap tw:items-center tw:gap-2 tw:py-2 tw:first:pt-0 tw:last:pb-0">
                 <StatusBadge code={r.status} labels={RUN_STATUS} /> {formatDateTime(r.input_hour)} · {ISSUE_KIND[r.issue_kind]}
                 {r.eta_hours != null && <span className="tw:text-muted-foreground">· đủ dữ liệu sau khoảng {r.eta_hours} giờ</span>}
               </li>
@@ -208,42 +206,37 @@ function Readings({ nodeId }: { nodeId: number }) {
   const [page, setPage] = useState(1);
   const q = useAdminQuery<Page<Reading>>("nodes", `/admin/nodes/${nodeId}/readings${qs({ page, page_size: PAGE })}`);
   return (
-    <Card className="tw:mt-4">
-      <CardHeader><CardTitle>Dữ liệu thô 24 giờ</CardTitle><CardDescription>Mọi bản ghi kể cả bản bị loại khỏi tổng hợp, kèm cờ chất lượng.</CardDescription></CardHeader>
-      <CardContent>
-        {q.isPending && <LoadingRows />}
-        {q.isError && <ErrorPanel message={q.error.message} onRetry={() => void q.refetch()} />}
-        {q.data && q.data.items.length === 0 && <EmptyPanel title="Không có số đo trong 24 giờ qua" />}
-        {q.data && q.data.items.length > 0 && (
-          <>
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Đo lúc</TableHead><TableHead>Gateway</TableHead><TableHead className="tw:text-right">PM2.5</TableHead>
-                  <TableHead className="tw:text-right">PM10</TableHead><TableHead className="tw:text-right">Nhiệt độ</TableHead>
-                  <TableHead className="tw:text-right">Độ ẩm</TableHead><TableHead className="tw:text-right">AQI</TableHead>
-                  <TableHead className="tw:text-right">Pin</TableHead><TableHead>Cờ</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {q.data.items.map((r) => (
-                  <TableRow key={`${r.id}-${r.measured_at}`} className={r.qc.length ? "tw:text-muted-foreground" : undefined}>
-                    <TableCell>{formatDateTime(r.measured_at)}</TableCell><TableCell>{r.gateway_id}</TableCell>
-                    <TableCell className="tw:text-right tw:tabular-nums">{formatNumber(r.pm25)}</TableCell>
-                    <TableCell className="tw:text-right tw:tabular-nums">{formatNumber(r.pm10)}</TableCell>
-                    <TableCell className="tw:text-right tw:tabular-nums">{formatNumber(r.temperature)}</TableCell>
-                    <TableCell className="tw:text-right tw:tabular-nums">{formatNumber(r.humidity)}</TableCell>
-                    <TableCell className="tw:text-right tw:tabular-nums">{r.aqi_instant ?? "—"}</TableCell>
-                    <TableCell className="tw:text-right tw:tabular-nums">{r.battery ?? "—"}</TableCell>
-                    <TableCell className="tw:font-mono tw:text-xs">{r.qc.join(", ") || "—"}</TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-            <Pagination page={page} pageSize={PAGE} total={q.data.total} onPage={setPage} />
-          </>
-        )}
-      </CardContent>
-    </Card>
+    <DataPanel title="Dữ liệu thô 24 giờ" description="Mọi bản ghi kể cả bản bị loại khỏi tổng hợp, kèm cờ chất lượng (hàng chữ xám là bản bị loại)." className="tw:mt-4"
+               footer={q.data && q.data.items.length > 0 && <Pagination page={page} pageSize={PAGE} total={q.data.total} onPage={setPage} />}>
+      {q.isPending && <LoadingRows />}
+      {q.isError && <ErrorPanel message={q.error.message} onRetry={() => void q.refetch()} />}
+      {q.data && q.data.items.length === 0 && <EmptyPanel title="Không có số đo trong 24 giờ qua" />}
+      {q.data && q.data.items.length > 0 && (
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Đo lúc</TableHead><TableHead>Gateway</TableHead><TableHead className="tw:text-right">PM2.5</TableHead>
+              <TableHead className="tw:text-right">PM10</TableHead><TableHead className="tw:text-right">Nhiệt độ</TableHead>
+              <TableHead className="tw:text-right">Độ ẩm</TableHead><TableHead className="tw:text-right">AQI</TableHead>
+              <TableHead className="tw:text-right">Pin</TableHead><TableHead>Cờ</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {q.data.items.map((r) => (
+              <TableRow key={`${r.id}-${r.measured_at}`} className={r.qc.length ? "tw:text-muted-foreground" : undefined}>
+                <TableCell className="tw:tabular-nums">{formatDateTime(r.measured_at)}</TableCell><TableCell>{r.gateway_id}</TableCell>
+                <TableCell className="tw:text-right tw:tabular-nums">{formatNumber(r.pm25)}</TableCell>
+                <TableCell className="tw:text-right tw:tabular-nums">{formatNumber(r.pm10)}</TableCell>
+                <TableCell className="tw:text-right tw:tabular-nums">{formatNumber(r.temperature)}</TableCell>
+                <TableCell className="tw:text-right tw:tabular-nums">{formatNumber(r.humidity)}</TableCell>
+                <TableCell className="tw:text-right tw:tabular-nums">{r.aqi_instant ?? "—"}</TableCell>
+                <TableCell className="tw:text-right tw:tabular-nums">{r.battery ?? "—"}</TableCell>
+                <TableCell className="tw:font-mono tw:text-xs">{r.qc.join(", ") || "—"}</TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      )}
+    </DataPanel>
   );
 }

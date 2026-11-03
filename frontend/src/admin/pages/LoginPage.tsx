@@ -59,7 +59,7 @@ export function LoginPage() {
     <div className="admin-root tw:grid tw:min-h-dvh tw:place-items-center tw:bg-background tw:p-4">
       <Card className="tw:w-full tw:max-w-sm">
         <CardHeader>
-          <span className="tw:mb-2 tw:grid tw:size-10 tw:place-items-center tw:rounded-md tw:bg-sidebar-accent tw:text-[#14532d]">
+          <span className="tw:mb-2 tw:grid tw:size-10 tw:place-items-center tw:rounded-md tw:bg-primary tw:text-primary-foreground">
             <Wind className="tw:size-5" aria-hidden="true" />
           </span>
           <h1 className="tw:text-lg tw:leading-none tw:font-semibold">Đăng nhập quản trị</h1>

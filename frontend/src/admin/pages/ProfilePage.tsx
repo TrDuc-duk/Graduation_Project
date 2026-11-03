@@ -5,7 +5,7 @@ import { ApiError } from "@/api/client";
 import { adminKeys, adminRequest } from "@/admin/api/client";
 import { endSession } from "@/admin/auth/session";
 import { useAuth } from "@/admin/auth/store";
-import { AdminPageHeader, ErrorPanel, LoadingRows } from "@/admin/components/states";
+import { AdminPageHeader, ErrorPanel, FLUSH_TABLE, LoadingRows } from "@/admin/components/states";
 import { Badge } from "@/admin/components/ui/badge";
 import { Button } from "@/admin/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/admin/components/ui/card";
@@ -79,7 +79,7 @@ function ChangePassword() {
             </p>
           </div>
           {error && <p id={errorId} role="alert" className="tw:text-sm tw:text-destructive">{error}</p>}
-          <Button type="submit" disabled={change.isPending || !current || next.length < MIN_PASSWORD}>
+          <Button type="submit" className="tw:justify-self-start" disabled={change.isPending || !current || next.length < MIN_PASSWORD}>
             {change.isPending && <Loader2 className="tw:animate-spin" aria-hidden="true" />} Đổi mật khẩu
           </Button>
         </form>
@@ -105,7 +105,7 @@ function Sessions() {
         <CardTitle>Phiên đăng nhập</CardTitle>
         <CardDescription>Các thiết bị đang đăng nhập bằng tài khoản này; đăng xuất phiên lạ ngay tại đây.</CardDescription>
       </CardHeader>
-      <CardContent>
+      <CardContent className={FLUSH_TABLE}>
         {sessions.isPending && <LoadingRows rows={3} />}
         {sessions.isError && <ErrorPanel message={sessions.error.message} onRetry={() => void sessions.refetch()} />}
         {revoke.isError && <ErrorPanel message={(revoke.error as Error).message} />}

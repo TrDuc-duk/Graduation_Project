@@ -37,20 +37,18 @@
   --color-info: var(--ad-info);
   --color-info-soft: var(--ad-info-soft);
   --color-danger-soft: var(--ad-danger-soft);
-  --color-sidebar: var(--ad-sidebar);
-  --color-sidebar-foreground: var(--ad-sidebar-foreground);
-  --color-sidebar-accent: var(--ad-sidebar-accent);
-  --color-sidebar-muted: var(--ad-sidebar-muted);
+  --color-primary-soft: var(--ad-primary-soft);
   --radius-sm: calc(var(--ad-radius) - 4px);
   --radius-md: calc(var(--ad-radius) - 2px);
   --radius-lg: var(--ad-radius);
   --radius-xl: calc(var(--ad-radius) + 4px);
 }
 
-/* Bảng màu Admin (DESIGN.md), tiền tố --ad- để không trùng token của trang công khai (--primary, --border…): nền sáng như trang công khai, thanh bên slate tối, nhấn xanh lá thương hiệu.
+/* Bảng màu Admin (DESIGN.md), tiền tố --ad- để không trùng token của trang công khai (--primary, --border…): nền xám trung tính,
+ * thẻ và thanh bên trắng, một màu nhấn (xanh lá thương hiệu) cho hành động chính và mục đang chọn; hover dùng xám trung tính.
  * Mọi cặp chữ/nền đạt tương phản ≥ 4.5:1. */
 [data-admin] {
-  --ad-radius: 0.625rem;
+  --ad-radius: 0.5rem;
   --ad-background: #f8fafc;
   --ad-foreground: #0f172a;
   --ad-card: #ffffff;
@@ -63,8 +61,9 @@
   --ad-secondary-foreground: #0f172a;
   --ad-muted: #f1f5f9;
   --ad-muted-foreground: #475569;
-  --ad-accent: #dcfce7;
-  --ad-accent-foreground: #14532d;
+  --ad-primary-soft: #f0fdf4; /* nền mục đang chọn; chữ --ad-primary trên nền này 4.8:1 */
+  --ad-accent: #f1f5f9;
+  --ad-accent-foreground: #0f172a;
   --ad-destructive: #b91c1c;
   --ad-border: #e2e8f0;
   --ad-input: #cbd5e1;
@@ -76,10 +75,6 @@
   --ad-info: #0369a1;
   --ad-info-soft: #e0f2fe;
   --ad-danger-soft: #fee2e2;
-  --ad-sidebar: #0f172a;
-  --ad-sidebar-foreground: #e2e8f0;
-  --ad-sidebar-accent: #4ade80;
-  --ad-sidebar-muted: #94a3b8;
 }
 
 /* Reset tối thiểu cho phần tử trong khu Admin (thay preflight), luôn thua utilities */
@@ -119,6 +114,18 @@
     margin: 0;
     font-size: inherit;
     font-weight: inherit;
+  }
+
+  [data-admin] .admin-root fieldset,
+  [data-admin] [data-slot] fieldset {
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+  }
+
+  [data-admin] .admin-root legend,
+  [data-admin] [data-slot] legend {
+    padding: 0;
   }
 
   [data-admin] .admin-root a,

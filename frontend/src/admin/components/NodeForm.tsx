@@ -98,32 +98,55 @@ export function NodeForm({
     </div>
   );
   return (
-    <form className="tw:grid tw:gap-4" onSubmit={submit} noValidate>
-      {field("name", "Tên trạm", <Input id={`${id}-name`} value={v.name} onChange={(e) => set("name", e.target.value)} aria-invalid={Boolean(errors.name)} aria-describedby={errors.name ? `${id}-name-err` : undefined} />, errors.name)}
-      <div className="tw:grid tw:gap-4 tw:sm:grid-cols-2">
-        {field("district", "Khu vực", <Input id={`${id}-district`} value={v.district} onChange={(e) => set("district", e.target.value)} />)}
-        {field("address", "Địa chỉ", <Input id={`${id}-address`} value={v.address} onChange={(e) => set("address", e.target.value)} />)}
-        <NativeSelect label="Môi trường đặt trạm" value={v.environment} onChange={(x) => set("environment", x as NodeFormValue["environment"])}
-                      options={Object.entries(ENVIRONMENT).map(([value, label]) => ({ value, label }))} />
-        <NativeSelect label="Nguồn điện" value={v.power_source} onChange={(x) => set("power_source", x as NodeFormValue["power_source"])}
-                      options={Object.entries(POWER).map(([value, label]) => ({ value, label }))} />
-        {field("interval", "Chu kỳ gửi kỳ vọng (giây)", <Input id={`${id}-interval`} inputMode="numeric" value={v.expected_interval_s} onChange={(e) => set("expected_interval_s", e.target.value)} aria-invalid={Boolean(errors.interval)} aria-describedby={errors.interval ? `${id}-interval-err` : undefined} />, errors.interval)}
-      </div>
-      <fieldset className="tw:grid tw:gap-2">
-        <legend className="tw:mb-1 tw:text-sm tw:font-medium">Vị trí trên bản đồ (trạm chỉ lên trang công khai khi có tọa độ)</legend>
+    <form className="tw:grid tw:gap-6" onSubmit={submit} noValidate>
+      <FormSection title="Thông tin trạm">
+        {field("name", "Tên trạm", <Input id={`${id}-name`} value={v.name} onChange={(e) => set("name", e.target.value)} aria-invalid={Boolean(errors.name)} aria-describedby={errors.name ? `${id}-name-err` : undefined} />, errors.name)}
+        <div className="tw:grid tw:gap-4 tw:sm:grid-cols-2">
+          {field("district", "Khu vực", <Input id={`${id}-district`} value={v.district} onChange={(e) => set("district", e.target.value)} />)}
+          {field("address", "Địa chỉ", <Input id={`${id}-address`} value={v.address} onChange={(e) => set("address", e.target.value)} />)}
+        </div>
+      </FormSection>
+      <FormSection title="Vận hành">
+        <div className="tw:grid tw:gap-4 tw:sm:grid-cols-3">
+          <NativeSelect label="Môi trường đặt trạm" value={v.environment} onChange={(x) => set("environment", x as NodeFormValue["environment"])}
+                        options={Object.entries(ENVIRONMENT).map(([value, label]) => ({ value, label }))} />
+          <NativeSelect label="Nguồn điện" value={v.power_source} onChange={(x) => set("power_source", x as NodeFormValue["power_source"])}
+                        options={Object.entries(POWER).map(([value, label]) => ({ value, label }))} />
+          {field("interval", "Chu kỳ gửi kỳ vọng (giây)", <Input id={`${id}-interval`} inputMode="numeric" value={v.expected_interval_s} onChange={(e) => set("expected_interval_s", e.target.value)} aria-invalid={Boolean(errors.interval)} aria-describedby={errors.interval ? `${id}-interval-err` : undefined} />, errors.interval)}
+        </div>
+      </FormSection>
+      <FormSection title="Vị trí trên bản đồ" hint="Trạm chỉ lên trang công khai khi có tọa độ.">
         <LocationPicker value={v.position} onChange={(p) => set("position", p)} />
         {errors.position && <p className="tw:text-sm tw:text-destructive">{errors.position}</p>}
-      </fieldset>
-      <div className="tw:flex tw:flex-wrap tw:gap-6">
-        <label className="tw:flex tw:items-center tw:gap-2 tw:text-sm">
-          <Switch checked={v.is_public} onCheckedChange={(c) => set("is_public", c)} /> Công khai trên trang người dùng
-        </label>
-        <label className="tw:flex tw:items-center tw:gap-2 tw:text-sm">
-          <Switch checked={v.forecast_enabled} onCheckedChange={(c) => set("forecast_enabled", c)} /> Dự báo AQI
-        </label>
-      </div>
+      </FormSection>
+      <FormSection title="Hiển thị">
+        <div className="tw:flex tw:flex-wrap tw:gap-6">
+          <label className="tw:flex tw:items-center tw:gap-2 tw:text-sm">
+            <Switch checked={v.is_public} onCheckedChange={(c) => set("is_public", c)} /> Công khai trên trang người dùng
+          </label>
+          <label className="tw:flex tw:items-center tw:gap-2 tw:text-sm">
+            <Switch checked={v.forecast_enabled} onCheckedChange={(c) => set("forecast_enabled", c)} /> Dự báo AQI
+          </label>
+        </div>
+      </FormSection>
       {serverError && <p role="alert" className="tw:text-sm tw:text-destructive">{serverError}</p>}
-      <Button type="submit" disabled={pending} className="tw:justify-self-start">{submitLabel}</Button>
+      <div className="tw:flex tw:justify-end tw:border-t tw:pt-4">
+        <Button type="submit" disabled={pending}>{submitLabel}</Button>
+      </div>
     </form>
+  );
+}
+
+/** Nhóm trường liên quan trong form: tiêu đề nhóm (chữ nhỏ in hoa, khác nhãn trường) gắn với nhóm cho trình đọc màn hình. */
+function FormSection({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }) {
+  const id = useId();
+  return (
+    <div role="group" aria-labelledby={id} className="tw:grid tw:gap-3">
+      <div>
+        <h3 id={id} className="tw:text-xs tw:font-semibold tw:tracking-wide tw:text-muted-foreground tw:uppercase">{title}</h3>
+        {hint && <p className="tw:mt-0.5 tw:text-xs tw:text-muted-foreground">{hint}</p>}
+      </div>
+      {children}
+    </div>
   );
 }

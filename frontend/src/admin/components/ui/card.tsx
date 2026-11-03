@@ -6,7 +6,7 @@ function Card({ className, ...props }: React.ComponentProps<"div">) {
     <div
       data-slot="card"
       className={cn(
-        "tw:flex tw:flex-col tw:gap-6 tw:rounded-xl tw:border tw:bg-card tw:py-6 tw:text-card-foreground tw:shadow-sm",
+        "tw:flex tw:flex-col tw:gap-4 tw:rounded-lg tw:border tw:bg-card tw:py-5 tw:text-card-foreground",
         className
       )}
       {...props}
@@ -19,7 +19,7 @@ function CardHeader({ className, ...props }: React.ComponentProps<"div">) {
     <div
       data-slot="card-header"
       className={cn(
-        "tw:@container/card-header tw:grid tw:auto-rows-min tw:grid-rows-[auto_auto] tw:items-start tw:gap-2 tw:px-6 tw:has-data-[slot=card-action]:grid-cols-[1fr_auto] tw:[.tw\:border-b]:pb-6",
+        "tw:@container/card-header tw:grid tw:auto-rows-min tw:grid-rows-[auto_auto] tw:items-start tw:gap-1 tw:px-5 tw:has-data-[slot=card-action]:grid-cols-[1fr_auto] tw:[.tw\:border-b]:pb-4",
         className
       )}
       {...props}
@@ -31,7 +31,7 @@ function CardTitle({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       data-slot="card-title"
-      className={cn("tw:leading-none tw:font-semibold", className)}
+      className={cn("tw:text-base tw:leading-snug tw:font-semibold", className)}
       {...props}
     />
   )
@@ -64,7 +64,7 @@ function CardContent({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       data-slot="card-content"
-      className={cn("tw:px-6", className)}
+      className={cn("tw:px-5", className)}
       {...props}
     />
   )
@@ -74,7 +74,7 @@ function CardFooter({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       data-slot="card-footer"
-      className={cn("tw:flex tw:items-center tw:px-6 tw:[.tw\:border-t]:pt-6", className)}
+      className={cn("tw:flex tw:items-center tw:px-5 tw:[.tw\:border-t]:pt-4", className)}
       {...props}
     />
   )

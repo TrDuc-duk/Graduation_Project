@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, Check, Pause, Pencil, PowerOff } from "lucide-react";
+import { Check, Pause, Pencil, PowerOff } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router";
 import { ApiError } from "@/api/client";
@@ -8,7 +8,7 @@ import { qs, useAdminQuery } from "@/admin/api/hooks";
 import type { AdminGateway, Batch, GatewayNode, Page } from "@/admin/api/types";
 import { ConfirmAction, KeyValues, NativeSelect, Pagination, StatusBadge } from "@/admin/components/common";
 import { type LatLng, LocationPicker } from "@/admin/components/LocationPicker";
-import { AdminPageHeader, EmptyPanel, ErrorPanel, LoadingRows } from "@/admin/components/states";
+import { AdminPageHeader, DataPanel, EmptyPanel, ErrorPanel, LoadingRows, Notice } from "@/admin/components/states";
 import { Button } from "@/admin/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/admin/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/admin/components/ui/dialog";
@@ -30,43 +30,42 @@ export function GatewaysPage() {
   return (
     <>
       <AdminPageHeader title="Gateway" description="Gateway LoRa → HTTP: trạng thái, kết nối, heartbeat, firmware" />
-      <div className="tw:mb-4 tw:max-w-56">
-        <NativeSelect label="Trạng thái" value={status} onChange={(v) => setParams(v ? { status: v } : {}, { replace: true })}
-                      options={[{ value: "", label: "Tất cả" }, ...Object.entries(GATEWAY_STATUS).map(([value, label]) => ({ value, label }))]} />
-      </div>
-      {q.isPending && <LoadingRows />}
-      {q.isError && <ErrorPanel message={q.error.message} onRetry={() => void q.refetch()} />}
-      {q.data && q.data.items.length === 0 && <EmptyPanel title="Không có Gateway nào" />}
-      {q.data && q.data.items.length > 0 && (
-        <Card>
-          <CardContent>
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Gateway</TableHead><TableHead>Trạng thái</TableHead><TableHead>Kết nối</TableHead>
-                  <TableHead>Heartbeat gần nhất</TableHead><TableHead>Telemetry gần nhất</TableHead><TableHead>Firmware</TableHead>
+      <DataPanel
+        toolbar={
+          <NativeSelect label="Trạng thái" value={status} onChange={(v) => setParams(v ? { status: v } : {}, { replace: true })}
+                        options={[{ value: "", label: "Tất cả" }, ...Object.entries(GATEWAY_STATUS).map(([value, label]) => ({ value, label }))]} />
+        }
+        footer={q.data && <Pagination page={page} pageSize={PAGE_SIZE} total={q.data.total} onPage={(p) => setParams({ ...(status ? { status } : {}), page: String(p) }, { replace: true })} />}
+      >
+        {q.isPending && <LoadingRows />}
+        {q.isError && <ErrorPanel message={q.error.message} onRetry={() => void q.refetch()} />}
+        {q.data && q.data.items.length === 0 && <EmptyPanel title="Không có Gateway nào">Gateway lạ gửi dữ liệu sẽ xuất hiện ở mục Chờ duyệt.</EmptyPanel>}
+        {q.data && q.data.items.length > 0 && (
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Gateway</TableHead><TableHead>Trạng thái</TableHead><TableHead>Kết nối</TableHead>
+                <TableHead>Heartbeat gần nhất</TableHead><TableHead>Telemetry gần nhất</TableHead><TableHead>Firmware</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {q.data.items.map((g) => (
+                <TableRow key={g.id}>
+                  <TableCell>
+                    <Link to={`/admin/gateways/${g.id}`} className="tw:font-medium tw:text-primary tw:hover:underline">{g.id} · {g.name}</Link>
+                    <span className="tw:block tw:text-xs tw:text-muted-foreground">{g.location_desc ?? "—"}</span>
+                  </TableCell>
+                  <TableCell><StatusBadge code={g.status} labels={GATEWAY_STATUS} /></TableCell>
+                  <TableCell><StatusBadge code={g.connectivity} labels={CONNECTIVITY} /></TableCell>
+                  <TableCell className="tw:tabular-nums">{formatDateTime(g.last_heartbeat_at)}</TableCell>
+                  <TableCell className="tw:tabular-nums">{formatDateTime(g.last_telemetry_at)}</TableCell>
+                  <TableCell>{g.sends_msg_id == null ? "—" : g.sends_msg_id ? "Có msg_id" : "Không msg_id (30 chân)"}</TableCell>
                 </TableRow>
-              </TableHeader>
-              <TableBody>
-                {q.data.items.map((g) => (
-                  <TableRow key={g.id}>
-                    <TableCell>
-                      <Link to={`/admin/gateways/${g.id}`} className="tw:font-medium tw:text-primary tw:hover:underline">{g.id} · {g.name}</Link>
-                      <span className="tw:block tw:text-xs tw:text-muted-foreground">{g.location_desc ?? "—"}</span>
-                    </TableCell>
-                    <TableCell><StatusBadge code={g.status} labels={GATEWAY_STATUS} /></TableCell>
-                    <TableCell><StatusBadge code={g.connectivity} labels={CONNECTIVITY} /></TableCell>
-                    <TableCell>{formatDateTime(g.last_heartbeat_at)}</TableCell>
-                    <TableCell>{formatDateTime(g.last_telemetry_at)}</TableCell>
-                    <TableCell>{g.sends_msg_id == null ? "—" : g.sends_msg_id ? "Có msg_id" : "Không msg_id (30 chân)"}</TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </CardContent>
-        </Card>
-      )}
-      {q.data && <Pagination page={page} pageSize={PAGE_SIZE} total={q.data.total} onPage={(p) => setParams({ ...(status ? { status } : {}), page: String(p) }, { replace: true })} />}
+              ))}
+            </TableBody>
+          </Table>
+        )}
+      </DataPanel>
     </>
   );
 }
@@ -91,10 +90,8 @@ export function GatewayDetailPage() {
   const gw = g.data;
   return (
     <>
-      <Link to="/admin/gateways" className="tw:mb-2 tw:inline-flex tw:items-center tw:gap-1 tw:text-sm tw:text-muted-foreground tw:hover:text-foreground">
-        <ArrowLeft className="tw:size-4" aria-hidden="true" /> Danh sách Gateway
-      </Link>
       <AdminPageHeader
+        back={{ to: "/admin/gateways", label: "Danh sách Gateway" }}
         title={`${gw.id} · ${gw.name}`}
         description={<span className="tw:flex tw:gap-2"><StatusBadge code={gw.status} labels={GATEWAY_STATUS} /><StatusBadge code={gw.connectivity} labels={CONNECTIVITY} /></span>}
         actions={
@@ -116,8 +113,8 @@ export function GatewayDetailPage() {
           </>
         }
       />
-      <p role="status" className="tw:mb-3 tw:text-sm tw:text-success">{notice}</p>
-      {write.isError && <div className="tw:mb-3"><ErrorPanel message={errorText(write.error)} /></div>}
+      <Notice message={notice} />
+      {write.isError && <div className="tw:mb-4"><ErrorPanel message={errorText(write.error)} /></div>}
       <div className="tw:grid tw:grid-cols-1 tw:gap-4 tw:xl:grid-cols-2">
         <Card>
           <CardHeader><CardTitle>Thông tin</CardTitle></CardHeader>
@@ -135,9 +132,9 @@ export function GatewayDetailPage() {
           <CardHeader><CardTitle>Node đã chuyển tiếp</CardTitle></CardHeader>
           <CardContent>
             {nodes.data?.length === 0 && <p className="tw:text-sm tw:text-muted-foreground">Chưa chuyển tiếp node nào.</p>}
-            <ul className="tw:grid tw:gap-2 tw:text-sm">
+            <ul className="tw:grid tw:divide-y tw:text-sm">
               {nodes.data?.map((n) => (
-                <li key={n.node_id} className="tw:flex tw:flex-wrap tw:items-center tw:gap-2">
+                <li key={n.node_id} className="tw:flex tw:flex-wrap tw:items-center tw:gap-2 tw:py-2 tw:first:pt-0 tw:last:pb-0">
                   <Link className="tw:font-medium tw:text-primary tw:hover:underline" to={`/admin/nodes/${n.node_id}`}>{n.station_code} · {n.name}</Link>
                   <StatusBadge code={n.status} labels={NODE_STATUS} />
                   <span className="tw:text-muted-foreground">{n.packet_count.toLocaleString("vi-VN")} gói · gần nhất {formatDateTime(n.last_seen_at)}</span>
@@ -147,26 +144,24 @@ export function GatewayDetailPage() {
           </CardContent>
         </Card>
       </div>
-      <Card className="tw:mt-4">
-        <CardHeader><CardTitle>Batch gần đây</CardTitle></CardHeader>
-        <CardContent>
-          {batches.data?.items.length === 0 && <p className="tw:text-sm tw:text-muted-foreground">Chưa có batch nào (nhật ký giữ 14 ngày).</p>}
-          {batches.data && batches.data.items.length > 0 && (
-            <Table>
-              <TableHeader><TableRow><TableHead>Nhận lúc</TableHead><TableHead>Loại</TableHead><TableHead>HTTP</TableHead><TableHead className="tw:text-right">Nhận / trùng / từ chối</TableHead><TableHead><span className="tw:sr-only">Xem</span></TableHead></TableRow></TableHeader>
-              <TableBody>
-                {batches.data.items.map((b) => (
-                  <TableRow key={b.id}>
-                    <TableCell>{formatDateTime(b.received_at)}</TableCell><TableCell>{b.kind}</TableCell><TableCell>{b.http_status}</TableCell>
-                    <TableCell className="tw:text-right tw:tabular-nums">{b.accepted} / {b.duplicates} / {b.rejected}</TableCell>
-                    <TableCell><Link className="tw:text-primary tw:hover:underline" to={`/admin/telemetry-logs?batch=${b.id}`}>Payload</Link></TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          )}
-        </CardContent>
-      </Card>
+      <DataPanel title="Batch gần đây" className="tw:mt-4">
+        {batches.data?.items.length === 0 && <EmptyPanel title="Chưa có batch nào">Nhật ký giữ 14 ngày.</EmptyPanel>}
+        {batches.data && batches.data.items.length > 0 && (
+          <Table>
+            <TableHeader><TableRow><TableHead>Nhận lúc</TableHead><TableHead>Loại</TableHead><TableHead>HTTP</TableHead><TableHead className="tw:text-right">Nhận / trùng / từ chối</TableHead><TableHead><span className="tw:sr-only">Thao tác</span></TableHead></TableRow></TableHeader>
+            <TableBody>
+              {batches.data.items.map((b) => (
+                <TableRow key={b.id}>
+                  <TableCell className="tw:tabular-nums">{formatDateTime(b.received_at)}</TableCell><TableCell>{b.kind}</TableCell>
+                  <TableCell><StatusBadge code={b.http_status >= 400 ? "error" : "ok"} labels={{ ok: String(b.http_status), error: String(b.http_status) }} /></TableCell>
+                  <TableCell className="tw:text-right tw:tabular-nums">{b.accepted} / {b.duplicates} / {b.rejected}</TableCell>
+                  <TableCell className="tw:text-right"><Link className="tw:text-sm tw:font-medium tw:text-primary tw:hover:underline" to={`/admin/telemetry-logs?batch=${b.id}`}>Xem payload</Link></TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        )}
+      </DataPanel>
     </>
   );
 }
@@ -189,12 +184,12 @@ function EditGateway({ gw, pending, onSave }: { gw: AdminGateway; pending: boole
       <DialogContent className="tw:max-h-[90dvh] tw:overflow-y-auto">
         <DialogHeader><DialogTitle>Sửa {gw.id}</DialogTitle><DialogDescription>Tên, mô tả vị trí và tọa độ của Gateway.</DialogDescription></DialogHeader>
         <form className="tw:grid tw:gap-4" onSubmit={submit} noValidate>
-          <div className="tw:grid tw:gap-1.5"><Label htmlFor="gwe-name">Tên</Label><Input id="gwe-name" value={name} onChange={(e) => setName(e.target.value)} aria-invalid={!name.trim()} />
-            {!name.trim() && <p className="tw:text-sm tw:text-destructive">Nhập tên Gateway.</p>}</div>
+          <div className="tw:grid tw:gap-1.5"><Label htmlFor="gwe-name">Tên</Label><Input id="gwe-name" value={name} onChange={(e) => setName(e.target.value)} aria-invalid={!name.trim()} aria-describedby={!name.trim() ? "gwe-name-err" : undefined} />
+            {!name.trim() && <p id="gwe-name-err" className="tw:text-sm tw:text-destructive">Nhập tên Gateway.</p>}</div>
           <div className="tw:grid tw:gap-1.5"><Label htmlFor="gwe-loc">Mô tả vị trí</Label><Input id="gwe-loc" value={loc} onChange={(e) => setLoc(e.target.value)} /></div>
-          <LocationPicker value={pos} onChange={setPos} />
+          <fieldset className="tw:grid tw:gap-2"><legend className="tw:mb-1 tw:text-sm tw:font-medium">Vị trí trên bản đồ</legend><LocationPicker value={pos} onChange={setPos} /></fieldset>
           {pairBroken && <p className="tw:text-sm tw:text-destructive">Nhập đủ cả vĩ độ và kinh độ (hoặc để trống cả hai).</p>}
-          <Button type="submit" disabled={pending} className="tw:justify-self-start">Lưu</Button>
+          <div className="tw:flex tw:justify-end tw:border-t tw:pt-4"><Button type="submit" disabled={pending}>Lưu</Button></div>
         </form>
       </DialogContent>
     </Dialog>
