@@ -1,4 +1,4 @@
-import { BrainCircuit, FileClock, Inbox, LayoutDashboard, type LucideIcon, RadioTower, Router, ScrollText, ServerCog, UserCog } from "lucide-react";
+import { BellRing, BrainCircuit, FileClock, Inbox, LayoutDashboard, type LucideIcon, RadioTower, Router, ScrollText, ServerCog, UserCog } from "lucide-react";
 import type { Role } from "@/admin/auth/store";
 
 export interface NavItem {
@@ -18,7 +18,13 @@ const ALL: Role[] = ["admin", "operator"];
 
 /** Các trang Admin theo nhóm chức năng (P7: mọi trang đều xem được bởi admin và operator; thao tác chỉ-admin ẩn trong trang). */
 export const NAV_GROUPS: NavGroup[] = [
-  { label: "Giám sát", items: [{ to: "/admin", label: "Tổng quan", icon: LayoutDashboard, roles: ALL, end: true }] },
+  {
+    label: "Giám sát",
+    items: [
+      { to: "/admin", label: "Tổng quan", icon: LayoutDashboard, roles: ALL, end: true },
+      { to: "/admin/alerts", label: "Cảnh báo", icon: BellRing, roles: ALL },
+    ],
+  },
   {
     label: "Thiết bị",
     items: [

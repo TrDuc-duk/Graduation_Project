@@ -9,6 +9,7 @@ import { useAuth } from "@/admin/auth/store";
 import { AdminLayout } from "@/admin/components/layout/AdminLayout";
 import { EmptyPanel } from "@/admin/components/states";
 import { TooltipProvider } from "@/admin/components/ui/tooltip";
+import { AlertsPage } from "@/admin/pages/AlertsPage";
 import { AuditLogsPage } from "@/admin/pages/AuditLogsPage";
 import { ForecastPage } from "@/admin/pages/ForecastPage";
 import { GatewayDetailPage, GatewaysPage } from "@/admin/pages/GatewaysPage";
@@ -56,6 +57,7 @@ export default function AdminApp() {
         <Route element={<RequireAuth />}>
           <Route element={<AdminLayout />}>
             <Route index element={<OverviewPage />} />
+            <Route path="alerts" element={<AlertsPage />} />
             <Route path="devices/pending" element={<PendingPage />} />
             <Route path="nodes" element={<NodesPage />} />
             <Route path="nodes/:id" element={<NodeDetailPage />} />

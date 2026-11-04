@@ -203,7 +203,8 @@ export interface Overview {
     security_warning_24h: number;
     security_critical_24h: number;
   };
-  todo: { kind: "pending_devices" | "sensor_error" | "battery_low" | "not_forecastable" | "security_warning"; count: number; target: string }[];
+  alerts: { open: number; by_severity: Partial<Record<Severity, number>> };
+  todo: { kind: "critical_alerts" | "pending_devices" | "sensor_error" | "battery_low" | "not_forecastable" | "security_warning"; count: number; target: string }[];
 }
 
 export interface MlModel {
@@ -334,4 +335,77 @@ export interface AuditLog {
   entity_id: string | null;
   changes: unknown;
   ip: string | null;
+}
+
+// ---------- cảnh báo (M5, backend_design 9, 11.8) ----------
+
+export type Severity = "info" | "warning" | "critical";
+export type AlertStatus = "open" | "acknowledged" | "resolved";
+export type AlertKind = "threshold" | "node_offline" | "gateway_offline" | "battery_low" | "sensor_error";
+
+export interface AlertItem {
+  id: number;
+  rule_id: number | null;
+  rule_name: string | null;
+  kind: AlertKind;
+  severity: Severity;
+  peak_severity: Severity;
+  subject_type: "node" | "gateway";
+  node_id: number | null;
+  station_code: string | null;
+  node_name: string | null;
+  gateway_id: string | null;
+  gateway_name: string | null;
+  metric: string | null;
+  peak_value: number | null;
+  last_value: number | null;
+  status: AlertStatus;
+  message: string;
+  opened_at: string;
+  last_triggered_at: string;
+  trigger_count: number;
+  acknowledged_at: string | null;
+  resolved_at: string | null;
+  resolution: "auto" | "manual" | null;
+}
+
+export interface AlertPage extends Page<AlertItem> {
+  open_by_severity: Partial<Record<Severity, number>>;
+}
+
+export interface AlertEventItem {
+  id: number;
+  event: "opened" | "escalated" | "deescalated" | "resolved" | "acknowledged" | "late_exceedance";
+  severity: Severity | null;
+  value: number | null;
+  occurred_at: string;
+  recorded_at: string;
+  details: Record<string, unknown> | null;
+}
+
+export interface AlertDetail extends Omit<AlertItem, "gateway_name"> {
+  first_value: number | null;
+  note: string | null;
+  events: AlertEventItem[];
+  notifications: { id: number; alert_event_id: number; channel: string; status: string; attempts: number; last_error: string | null; sent_at: string | null; created_at: string | null }[];
+}
+
+export interface AlertLevel {
+  severity: Severity;
+  threshold: number;
+  clear_threshold: number;
+}
+
+export interface AlertRule {
+  id: number;
+  name: string;
+  kind: AlertKind | "forecast";
+  metric: string | null;
+  basis: "sample" | "hourly" | "forecast" | null;
+  operator: ">" | ">=" | "<" | "<=" | null;
+  levels: AlertLevel[];
+  severity: Severity | null;
+  node_id: number | null;
+  enabled: boolean;
+  updated_at: string | null;
 }

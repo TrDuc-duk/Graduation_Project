@@ -1,8 +1,8 @@
-import { ChevronDown, ChevronRight, LogOut, Menu, UserCog, Wind } from "lucide-react";
-import { useState } from "react";
+import { BellRing, ChevronDown, ChevronRight, LogOut, Menu, UserCog, Wind, X } from "lucide-react";
+import { useEffect, useState } from "react";
 import { Link, NavLink, Outlet, useLocation } from "react-router";
 import { useAdminQuery } from "@/admin/api/hooks";
-import type { Pending } from "@/admin/api/types";
+import type { AlertPage, Pending } from "@/admin/api/types";
 import { logout } from "@/admin/auth/session";
 import { hasRole, useAuth } from "@/admin/auth/store";
 import { Button } from "@/admin/components/ui/button";
@@ -15,6 +15,7 @@ import {
   DropdownMenuTrigger,
 } from "@/admin/components/ui/dropdown-menu";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/admin/components/ui/sheet";
+import { useAlertToast } from "@/admin/hooks/alertToast";
 import { useAdminLive } from "@/admin/hooks/useAdminLive";
 import { cn } from "@/admin/lib/utils";
 import type { SseStatus } from "@/hooks/useSse";
@@ -37,10 +38,27 @@ function usePendingCount(): number {
   return q.data ? q.data.gateways.length + q.data.nodes.length : 0;
 }
 
+/** Số cảnh báo chưa đóng (và có cảnh báo nghiêm trọng không) cho huy hiệu ở mục "Cảnh báo". */
+function useOpenAlerts(): { count: number; critical: boolean } {
+  const q = useAdminQuery<AlertPage>("alerts", "/admin/alerts?status=active&page_size=1");
+  return { count: q.data?.total ?? 0, critical: Boolean(q.data?.open_by_severity.critical) };
+}
+
+/** Huy hiệu số cạnh mục điều hướng (kèm chữ cho trình đọc màn hình). */
+function NavBadge({ count, label, danger }: { count: number; label: string; danger?: boolean }) {
+  if (count <= 0) return null;
+  return (
+    <span className={cn("tw:rounded-full tw:px-1.5 tw:text-xs tw:font-semibold tw:tabular-nums", danger ? "tw:bg-danger-soft tw:text-destructive" : "tw:bg-warning-soft tw:text-warning")}>
+      {count}<span className="tw:sr-only"> {label}</span>
+    </span>
+  );
+}
+
 /** Điều hướng theo nhóm chức năng, lọc theo vai trò; dùng chung cho thanh bên (máy tính) và Sheet (điện thoại). */
 function NavList({ onNavigate }: { onNavigate?: () => void }) {
   const user = useAuth((s) => s.user);
   const pending = usePendingCount();
+  const alerts = useOpenAlerts();
   return (
     <nav aria-label="Điều hướng quản trị" className="tw:grid tw:gap-5">
       {NAV_GROUPS.map((group) => {
@@ -67,11 +85,8 @@ function NavList({ onNavigate }: { onNavigate?: () => void }) {
                   >
                     <Icon className="tw:size-4 tw:shrink-0" aria-hidden="true" />
                     <span className="tw:flex-1 tw:truncate">{label}</span>
-                    {to === "/admin/devices/pending" && pending > 0 && (
-                      <span className="tw:rounded-full tw:bg-warning-soft tw:px-1.5 tw:text-xs tw:font-semibold tw:text-warning tw:tabular-nums">
-                        {pending}<span className="tw:sr-only"> thiết bị đang chờ</span>
-                      </span>
-                    )}
+                    {to === "/admin/devices/pending" && <NavBadge count={pending} label="thiết bị đang chờ" />}
+                    {to === "/admin/alerts" && <NavBadge count={alerts.count} label="cảnh báo đang mở" danger={alerts.critical} />}
                   </NavLink>
                 </li>
               ))}
@@ -193,7 +208,34 @@ export function AdminLayout() {
         <main className="tw:mx-auto tw:w-full tw:max-w-7xl tw:px-4 tw:py-5 tw:lg:px-8 tw:lg:py-7">
           <Outlet />
         </main>
+        <AlertToast />
       </div>
+    </div>
+  );
+}
+
+const TOAST_MS = 10_000;
+
+/** Thông báo nổi khi có cảnh báo mới (SSE `alert_opened`); tự ẩn sau 10 giây, có liên kết tới chi tiết. */
+function AlertToast() {
+  const toast = useAlertToast((s) => s.toast);
+  const dismiss = useAlertToast((s) => s.dismiss);
+  useEffect(() => {
+    if (!toast) return;
+    const t = setTimeout(dismiss, TOAST_MS);
+    return () => clearTimeout(t);
+  }, [toast, dismiss]);
+  if (!toast) return null;
+  const critical = toast.severity === "critical";
+  return (
+    <div role={critical ? "alert" : "status"} className="tw:fixed tw:right-4 tw:bottom-4 tw:z-50 tw:flex tw:w-[min(24rem,calc(100vw-2rem))] tw:items-start tw:gap-3 tw:rounded-lg tw:border tw:bg-card tw:p-4 tw:shadow-lg">
+      <BellRing className={cn("tw:mt-0.5 tw:size-5 tw:shrink-0", critical ? "tw:text-destructive" : "tw:text-warning")} aria-hidden="true" />
+      <div className="tw:min-w-0 tw:flex-1 tw:text-sm">
+        <p className="tw:font-semibold">{critical ? "Cảnh báo nghiêm trọng mới" : "Cảnh báo mới"}</p>
+        <p className="tw:mt-0.5 tw:text-muted-foreground">{toast.message}</p>
+        <Link to={`/admin/alerts?alert=${toast.alert_id}`} onClick={dismiss} className="tw:mt-2 tw:inline-block tw:font-medium tw:text-primary tw:hover:underline">Xem chi tiết</Link>
+      </div>
+      <Button variant="ghost" size="icon-sm" onClick={dismiss} aria-label="Đóng thông báo"><X aria-hidden="true" /></Button>
     </div>
   );
 }

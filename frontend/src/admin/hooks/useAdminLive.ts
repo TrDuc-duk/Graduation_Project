@@ -3,6 +3,7 @@ import { useEffect, useRef } from "react";
 import { adminKeys } from "@/admin/api/client";
 import { endSession, refreshSession } from "@/admin/auth/session";
 import { useAuth } from "@/admin/auth/store";
+import { type AlertToastData, showAlertToast } from "@/admin/hooks/alertToast";
 import { type SseStatus, useSse } from "@/hooks/useSse";
 
 const FLUSH_MS = 300;
@@ -22,6 +23,12 @@ export function adminKeysFor(name: string): QueryKey[] {
     case "hourly":
     case "station_status":
       return [k("nodes"), k("overview")];
+    case "alert_opened":
+    case "alert_updated":
+    case "alert_resolved":
+      return [k("alerts"), k("overview")];
+    case "device_status":
+      return [k("nodes"), k("gateways"), k("overview")];
     case "job_run":
       return [k("system")];
     default:
@@ -65,6 +72,7 @@ export function useAdminLive(): SseStatus {
         else void refreshSession().catch(() => endSession("expired"));
         return;
       }
+      if (name === "alert_opened") showAlertToast(data as AlertToastData);
       flushLater(adminKeysFor(name));
     },
     onResync: () => void client.invalidateQueries({ queryKey: adminKeys.all }),

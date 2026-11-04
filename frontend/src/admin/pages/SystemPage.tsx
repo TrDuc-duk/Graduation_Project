@@ -147,19 +147,19 @@ function Security() {
 }
 
 function Pipeline() {
-  const q = useAdminQuery<{ latest_hour: string | null; steps: string[]; pending: { hour_end: string; closed_at: string | null; eval_done_at: string | null; forecast_done_at: string | null; attempts: number; last_error: string | null }[] }>("system", "/admin/system/pipeline");
+  const q = useAdminQuery<{ latest_hour: string | null; steps: string[]; pending: { hour_end: string; closed_at: string | null; alerts_done_at: string | null; eval_done_at: string | null; forecast_done_at: string | null; attempts: number; last_error: string | null }[] }>("system", "/admin/system/pipeline");
   return (
-    <DataPanel title="Đường ống theo giờ" description={q.data ? `Các giờ chưa chạy xong mọi bước (đóng giờ, đối chiếu, dự báo) hoặc đang lỗi. Giờ mới nhất đã ghi nhận: ${formatDateTime(q.data.latest_hour)}.` : "Các giờ chưa chạy xong mọi bước (đóng giờ, đối chiếu, dự báo) hoặc đang lỗi."}>
+    <DataPanel title="Đường ống theo giờ" description={q.data ? `Các giờ chưa chạy xong mọi bước (đóng giờ, cảnh báo, đối chiếu, dự báo) hoặc đang lỗi. Giờ mới nhất đã ghi nhận: ${formatDateTime(q.data.latest_hour)}.` : "Các giờ chưa chạy xong mọi bước (đóng giờ, cảnh báo, đối chiếu, dự báo) hoặc đang lỗi."}>
         {q.isPending && <LoadingRows />}
         {q.isError && <ErrorPanel message={q.error.message} onRetry={() => void q.refetch()} />}
         {q.data?.pending.length === 0 && <EmptyPanel title="Mọi giờ đã xử lý xong" />}
         {q.data && q.data.pending.length > 0 && (
           <Table>
-            <TableHeader><TableRow><TableHead>Giờ</TableHead><TableHead>Đóng giờ</TableHead><TableHead>Đối chiếu</TableHead><TableHead>Dự báo</TableHead><TableHead>Lần thử / lỗi</TableHead></TableRow></TableHeader>
+            <TableHeader><TableRow><TableHead>Giờ</TableHead><TableHead>Đóng giờ</TableHead><TableHead>Cảnh báo</TableHead><TableHead>Đối chiếu</TableHead><TableHead>Dự báo</TableHead><TableHead>Lần thử / lỗi</TableHead></TableRow></TableHeader>
             <TableBody>
               {q.data.pending.map((p) => (
                 <TableRow key={p.hour_end}><TableCell>{formatDateTime(p.hour_end)}</TableCell>
-                  {[p.closed_at, p.eval_done_at, p.forecast_done_at].map((d, i) => <TableCell key={i}><StatusBadge code={d ? "ok" : "pending"} labels={{ ok: "Xong", pending: "Chưa" }} /></TableCell>)}
+                  {[p.closed_at, p.alerts_done_at, p.eval_done_at, p.forecast_done_at].map((d, i) => <TableCell key={i}><StatusBadge code={d ? "ok" : "pending"} labels={{ ok: "Xong", pending: "Chưa" }} /></TableCell>)}
                   <TableCell className="tw:text-xs">{p.attempts}{p.last_error ? ` · ${p.last_error}` : ""}</TableCell></TableRow>
               ))}
             </TableBody>

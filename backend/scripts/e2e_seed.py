@@ -10,6 +10,7 @@
   `e2e_locktest` (để thử khóa sau 5 lần sai mà không khóa tài khoản dùng cho test khác).
 - ST003 "Mô phỏng Hồ Tây": trạm mô phỏng, 120 giờ từ `ml/data/dataset.csv` dời tới giờ đóng mới nhất; có model
   (MODEL_DIR) thì chạy một lần dự báo tay để có dự báo hiện hành.
+- Quy tắc cảnh báo mặc định và một cảnh báo "Pin yếu" đang mở ở ST002 (pin 12 %) cho E2E trang Cảnh báo.
 """
 
 import asyncio
@@ -27,6 +28,7 @@ from app.core import timeutil
 from app.core.config import get_settings
 from app.core.db import get_engine, run_in_transaction
 from app.core.timeutil import floor_hour, to_local
+from app.modules.alerts import service as alerts
 from app.modules.auth import service as auth
 from app.modules.devices import admin as devices_admin
 from app.modules.devices import service as devices
@@ -92,6 +94,7 @@ async def seed(now) -> dict:
             s, WHO, network, 1, {"name": "Trạm Bách Khoa", "district": "Hai Bà Trưng", "expected_interval_s": 300,
                                  "interval_locked": True}, 21.0055, 105.8433, now)  # fmt: skip
         hidden = await devices_admin.create_node(s, WHO, network, 2, {"name": "Trạm chưa có tọa độ"}, None, None, now)
+        hidden.battery_pct = 12
         sim = await devices.create_simulated_node(s, "Mô phỏng Hồ Tây", 21.0545, 105.8205, "Tây Hồ")
         rows = [reading(i, now - STEP * i, real.id) for i in range(26 * 12, -1, -1)]
         await telemetry_repo.insert_measurements(s, rows)
@@ -109,6 +112,8 @@ async def seed(now) -> dict:
             await run_in_transaction(lambda s, n=name, r=role: auth.create_user(s, n, password, r, None, now))
     for h in range(26, -1, -1):  # đóng các giờ đã qua của trạm thật (như bước 1 của đường ống giờ)
         await hourly.close_hour(t - timedelta(hours=h), now)
+    await run_in_transaction(alerts.seed_default_rules)
+    await run_in_transaction(lambda s: alerts.evaluate_node(s, hidden, now))  # pin 12 % → cảnh báo "Pin yếu"
     await registry.rescan()
     status = await forecast.run_node(sim, t, now, trigger="manual") if registry.current() else "no_model"
     return {"real": real, "hidden": hidden, "simulated": sim, "input_hour": to_local(t).isoformat(), "forecast": status}

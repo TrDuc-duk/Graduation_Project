@@ -1,25 +1,26 @@
 import { useQuery } from "@tanstack/react-query";
 import {
-  Activity, AlertTriangle, ArrowRight, BatteryLow, Check, CheckCircle2, Clock, Cpu, Inbox, KeyRound, ListChecks, Pencil,
+  Activity, AlertTriangle, ArrowRight, BatteryLow, BellRing, Check, CheckCircle2, Clock, Cpu, Inbox, KeyRound, ListChecks, Pencil,
   Play, Plus, PowerOff, RadioTower, Router, ShieldAlert, Trash2, Wind,
 } from "lucide-react";
 import type { ReactNode } from "react";
 import { Link } from "react-router";
 import { fetchOverview, fetchStations, publicKeys } from "@/api/public";
 import { qs, useAdminQuery } from "@/admin/api/hooks";
-import type { AdminNode, AuditLog, Overview, Page } from "@/admin/api/types";
+import type { AdminNode, AlertPage, AuditLog, Overview, Page } from "@/admin/api/types";
 import { Stat, StatusBadge } from "@/admin/components/common";
 import { AdminPageHeader, EmptyPanel, ErrorPanel, FLUSH_TABLE, LoadingRows } from "@/admin/components/states";
 import { Button } from "@/admin/components/ui/button";
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/admin/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/admin/components/ui/table";
-import { CONNECTIVITY } from "@/admin/lib/labels";
+import { ALERT_KIND, CONNECTIVITY, SEVERITY } from "@/admin/lib/labels";
 import { cn } from "@/admin/lib/utils";
 import { useScale } from "@/hooks/usePublicData";
 import { levelByKey, levelByValue } from "@/lib/aqi";
 import { formatAge, formatDayHour, formatNumber } from "@/lib/format";
 
 const TODO = {
+  critical_alerts: { icon: BellRing, text: (n: number) => `${n} cảnh báo nghiêm trọng đang mở` },
   pending_devices: { icon: Inbox, text: (n: number) => `${n} thiết bị chờ duyệt` },
   sensor_error: { icon: Cpu, text: (n: number) => `${n} node có cảm biến lỗi` },
   battery_low: { icon: BatteryLow, text: (n: number) => `${n} node pin yếu (< 20 %)` },
@@ -56,14 +57,16 @@ function Body({ data }: { data: Overview }) {
   const scale = useScale();
   const avg = publicOverview.data?.aqi_avg ?? null;
   const avgLevel = levelByValue(scale.data?.items, avg);
-  const todoCount = data.todo.reduce((a, t) => a + t.count, 0);
+  const open = data.alerts.open;
+  const critical = data.alerts.by_severity.critical ?? 0;
   const gwTotal = sum(d.gateways) - (d.gateways.retired ?? 0);
   return (
     <div className="tw:grid tw:gap-4">
       <section aria-label="Chỉ số chính" className="tw:grid tw:grid-cols-1 tw:gap-3 tw:min-[480px]:grid-cols-2 tw:min-[480px]:[&>:last-child]:col-span-2 tw:xl:grid-cols-5 tw:xl:[&>:last-child]:col-span-1">
         <Stat icon={RadioTower} label="Node trực tuyến" value={`${d.node_connectivity.online ?? 0} / ${d.nodes.active ?? 0}`} hint={`${d.public} công khai · ${d.nodes.pending ?? 0} chờ duyệt`} />
         <Stat icon={Router} label="Gateway trực tuyến" value={`${d.gateway_connectivity.online ?? 0} / ${gwTotal}`} hint={`${d.gateways.pending ?? 0} chờ duyệt`} />
-        <Stat icon={ListChecks} label="Việc cần xử lý" value={todoCount} tone={todoCount ? "warn" : undefined} hint={todoCount ? "Xem danh sách bên dưới" : "Không tồn đọng"} />
+        <Stat icon={BellRing} label="Cảnh báo đang mở" value={open} tone={critical ? "danger" : open ? "warn" : undefined}
+              hint={open ? `${critical} nghiêm trọng · ${open - critical} mức khác` : "Không có cảnh báo"} />
         <Stat icon={Wind} label="AQI trung bình (giờ)" value={avg == null ? "—" : Math.round(avg)} hint="Các trạm công khai"
               extra={avgLevel && <span className="tw:flex tw:items-start tw:gap-1.5 tw:text-xs tw:font-medium"><span className="tw:mt-1 tw:size-2 tw:shrink-0 tw:rounded-full" style={{ background: avgLevel.color }} aria-hidden="true" />{avgLevel.label}</span>} />
         <Stat icon={Activity} label="Độ phủ dữ liệu giờ" value={dat.coverage_avg == null ? "—" : `${formatNumber(dat.coverage_avg * 100, 0)} %`}
@@ -72,12 +75,15 @@ function Body({ data }: { data: Overview }) {
 
       <div className="tw:grid tw:grid-cols-1 tw:gap-4 tw:xl:grid-cols-3">
         <AqiByStation className="tw:xl:col-span-2" />
-        <Todo todo={data.todo} />
+        <RecentAlerts />
       </div>
 
       <div className="tw:grid tw:grid-cols-1 tw:gap-4 tw:xl:grid-cols-3">
         <DeviceHealth className="tw:xl:col-span-2" />
-        <RecentActivity />
+        <div className="tw:grid tw:content-start tw:gap-4">
+          <Todo todo={data.todo} />
+          <RecentActivity />
+        </div>
       </div>
 
       <Metrics24h data={data} />
@@ -139,6 +145,34 @@ function AqiByStation({ className }: { className?: string }) {
               </li>
             );
           })}
+        </ul>
+      )}
+    </SectionCard>
+  );
+}
+
+/** Cảnh báo gần đây (đang mở, mới nhất trước); mỗi dòng mở chi tiết trên trang Cảnh báo. */
+function RecentAlerts() {
+  const q = useAdminQuery<AlertPage>("alerts", "/admin/alerts?status=active&page_size=5");
+  return (
+    <SectionCard title="Cảnh báo gần đây" icon={BellRing} to="/admin/alerts">
+      {q.isPending && <LoadingRows rows={3} />}
+      {q.isError && <ErrorPanel message={q.error.message} onRetry={() => void q.refetch()} />}
+      {q.data?.items.length === 0 && (
+        <p className="tw:flex tw:items-center tw:gap-2 tw:text-sm tw:text-muted-foreground"><CheckCircle2 className="tw:size-4 tw:text-success" aria-hidden="true" /> Không có cảnh báo nào đang mở.</p>
+      )}
+      {q.data && q.data.items.length > 0 && (
+        <ul aria-label="Cảnh báo đang mở" className="tw:grid tw:gap-1">
+          {q.data.items.map((a) => (
+            <li key={a.id}>
+              <Link to={`/admin/alerts?alert=${a.id}`} className="tw:grid tw:gap-1 tw:rounded-md tw:px-2 tw:py-2 tw:text-sm tw:outline-none tw:transition-colors tw:hover:bg-muted/60 tw:focus-visible:ring-[3px] tw:focus-visible:ring-ring/40">
+                <span className="tw:flex tw:items-center tw:gap-2"><StatusBadge code={a.severity} labels={SEVERITY} /><span className="tw:truncate tw:font-medium">{a.rule_name ?? ALERT_KIND[a.kind]}</span></span>
+                <span className="tw:truncate tw:text-xs tw:text-muted-foreground">
+                  {a.subject_type === "node" ? `${a.station_code} · ${a.node_name}` : a.gateway_id} · {formatAge(ageS(a.opened_at))}
+                </span>
+              </Link>
+            </li>
+          ))}
         </ul>
       )}
     </SectionCard>

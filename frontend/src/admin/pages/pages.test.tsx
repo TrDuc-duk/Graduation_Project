@@ -23,7 +23,8 @@ const OVERVIEW = {
   data_24h: { hours: 48, coverage_avg: 0.9, recompute_queue: 0 },
   forecast: { nodes: 2, latest_input_hour: "2026-10-29T23:00:00+07:00", latest_status: { ok: 2 }, not_forecastable: [], mae_7d: 12.3, persistence_mae_7d: 15.1, pairs_7d: 40 },
   system: { model_loaded: true, outbox_failed: 0, outbox_lag_s: null, pipeline_pending_hours: 0, security_warning_24h: 0, security_critical_24h: 0 },
-  todo: [{ kind: "pending_devices", count: 1, target: "/admin/devices/pending" }, { kind: "battery_low", count: 1, target: "/admin/nodes" }],
+  alerts: { open: 2, by_severity: { critical: 1, warning: 1 } },
+  todo: [{ kind: "critical_alerts", count: 1, target: "/admin/alerts" }, { kind: "pending_devices", count: 1, target: "/admin/devices/pending" }, { kind: "battery_low", count: 1, target: "/admin/nodes" }],
 };
 
 const OVERVIEW_ROUTES = (over: Record<string, unknown> = {}) => ({
@@ -32,18 +33,22 @@ const OVERVIEW_ROUTES = (over: Record<string, unknown> = {}) => ({
   "/public/aqi-scale": SCALE,
   "/public/stations": { items: [station({ id: "ST001", name: "Trạm Bách Khoa" }), station({ id: "ST003", name: "Mô phỏng Hồ Tây", hourly: { ...station().hourly!, aqi: 160, level: "unhealthy" } }), station({ id: "ST004", name: "Trạm mới", hourly: null })] },
   "/admin/nodes": page([{ id: 1, station_code: "ST001", name: "Trạm Bách Khoa", connectivity: "online", battery_pct: 15, last_seen_at: null }]),
+  "/admin/alerts": { ...page([{ id: 4, rule_name: "Bụi mịn tăng đột biến", kind: "threshold", severity: "critical", subject_type: "node", node_id: 1, station_code: "ST001", node_name: "Trạm Bách Khoa", gateway_id: null, opened_at: "2026-10-29T10:00:00+07:00", status: "open" }]), open_by_severity: { critical: 1 } },
   "/admin/audit-logs": page([{ id: 9, occurred_at: "2026-10-29T10:00:00+07:00", user_id: 1, username: "admin", action: "node.approve", entity_type: "node", entity_id: "7", changes: null, ip: null }]),
   ...over,
 });
 
 describe("Tổng quan", () => {
-  it("việc cần làm dẫn thẳng tới trang xử lý; không có mục cảnh báo M5", async () => {
+  it("việc cần làm dẫn thẳng tới trang xử lý; cảnh báo nghiêm trọng dẫn tới trang Cảnh báo", async () => {
     mockAdminApi(OVERVIEW_ROUTES());
     renderAdmin(<OverviewPage />);
     expect(await screen.findByRole("link", { name: /1 thiết bị chờ duyệt/ })).toHaveAttribute("href", "/admin/devices/pending");
     expect(screen.getByRole("link", { name: /pin yếu/ })).toHaveAttribute("href", "/admin/nodes");
     expect(screen.getByText("12,3")).toBeInTheDocument();
-    expect(screen.queryByText(/cảnh báo đang mở/i)).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /1 cảnh báo nghiêm trọng đang mở/ })).toHaveAttribute("href", "/admin/alerts");
+    expect(screen.getByText("1 nghiêm trọng · 1 mức khác")).toBeInTheDocument();
+    const recent = await screen.findByRole("list", { name: "Cảnh báo đang mở" });
+    expect(within(recent).getByRole("link", { name: /Bụi mịn tăng đột biến/ })).toHaveAttribute("href", "/admin/alerts?alert=4");
   });
 
   it("chỉ số chính, AQI theo trạm (ô nhiễm nhất trước, nhãn theo thang), tình trạng thiết bị và hoạt động gần đây", async () => {
