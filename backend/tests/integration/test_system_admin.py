@@ -121,7 +121,8 @@ async def test_overview_counts_and_todo(client, db, clock, model, as_operator):
     )  # fmt: skip
     assert f["not_forecastable"] == [{"node_id": active, "station_code": "ST001", "status": "insufficient_history",
                                       "eta_hours": 12}]  # fmt: skip
-    assert r["system"]["model_loaded"] is True and "alerts" not in r  # chưa có M5
+    assert r["system"]["model_loaded"] is True
+    assert r["alerts"] == {"open": 0, "by_severity": {}}  # chưa có cảnh báo nào
     kinds = {i["kind"]: (i["count"], i["target"]) for i in r["todo"]}
     assert kinds == {
         "pending_devices": (2, "/admin/devices/pending"), "sensor_error": (1, "/admin/nodes"),

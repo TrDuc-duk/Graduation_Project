@@ -81,7 +81,12 @@
     "FILE_TOO_LARGE": "File is too large (maximum {max_mb} MB).",
     "INVALID_CSV": "Invalid CSV: {reason}",
     "INSUFFICIENT_HISTORY": "Not enough history to forecast: {reason}",
-    "INTERVAL_REQUIRED": "Locking the interval requires an expected interval."
+    "INTERVAL_REQUIRED": "Locking the interval requires an expected interval.",
+    "ALERT_NOT_FOUND": "Alert not found.",
+    "ALERT_RESOLVED": "The alert is already resolved.",
+    "RULE_NOT_FOUND": "Alert rule not found.",
+    "INVALID_RULE": "Invalid alert rule: {reason}",
+    "NOTIFY_FAILED": "Could not send the test message: {reason}"
   },
   "forecast": {
     "stale": "Forecast from {age} hours ago.",

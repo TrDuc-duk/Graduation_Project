@@ -22,6 +22,8 @@ os.environ["GATEWAY_SECRETS"] = SECRET  # chỉ dùng khóa giả của fixture,
 os.environ["PROVISION_KEY"] = PROVISION_KEY
 os.environ["ASSISTANT_TOKEN"] = "test-assistant-token"  # bật API trợ lý với token cố định của test
 os.environ["JWT_SECRET"] = "test-jwt-secret-0123456789abcdef0123456789abcdef"  # khóa cố định (≥ 32 byte) cho test
+os.environ["TELEGRAM_BOT_TOKEN"] = ""  # không bao giờ gửi Telegram thật khi test; test bật kênh bằng token giả
+os.environ["TELEGRAM_CHAT_ID"] = ""
 
 from app.core import ratelimit, settings_store, timeutil  # noqa: E402
 from app.core.config import get_settings  # noqa: E402

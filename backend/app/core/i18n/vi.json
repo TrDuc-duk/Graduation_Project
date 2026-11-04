@@ -81,7 +81,12 @@
     "FILE_TOO_LARGE": "File quá lớn (tối đa {max_mb} MB).",
     "INVALID_CSV": "CSV không hợp lệ: {reason}",
     "INSUFFICIENT_HISTORY": "Không đủ lịch sử để dự báo: {reason}",
-    "INTERVAL_REQUIRED": "Khóa chu kỳ cần có chu kỳ kỳ vọng."
+    "INTERVAL_REQUIRED": "Khóa chu kỳ cần có chu kỳ kỳ vọng.",
+    "ALERT_NOT_FOUND": "Không tìm thấy cảnh báo.",
+    "ALERT_RESOLVED": "Cảnh báo đã đóng.",
+    "RULE_NOT_FOUND": "Không tìm thấy quy tắc cảnh báo.",
+    "INVALID_RULE": "Quy tắc không hợp lệ: {reason}",
+    "NOTIFY_FAILED": "Không gửi được tin thử: {reason}"
   },
   "forecast": {
     "stale": "Dự báo từ {age} giờ trước.",

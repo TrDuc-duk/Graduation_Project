@@ -15,17 +15,23 @@ from app.core.db import get_engine
 from app.core.errors import register_error_handlers
 from app.core.logging import setup_logging
 from app.core.scheduler import add_job, scheduler
+from app.modules.alerts import handlers as alerts_handlers
+from app.modules.alerts.jobs import device_status
 from app.modules.forecast import handlers as forecast_handlers
 from app.modules.hourly.jobs import hourly_rollup
 from app.modules.ingest import handlers as ingest_handlers
 from app.modules.ingest.jobs import interval_stats
 from app.modules.mlruntime.registry import registry
+from app.modules.notify import service as notify
+from app.modules.notify.jobs import notify_retry
 from app.modules.pipeline.jobs import hourly_pipeline
+from app.modules.system.jobs import cleanup
 from app.modules.weather import service as weather
 
 log = logging.getLogger(__name__)
 
 # Handler outbox phải có trước khi dispatcher chạy: sự kiện không có handler bị đánh dấu done
+alerts_handlers.register()
 forecast_handlers.register()
 ingest_handlers.register()
 
@@ -37,6 +43,9 @@ def register_jobs() -> None:
     add_job("hourly_rollup", hourly_rollup, trigger="interval", minutes=5)
     # Đường ống giờ: mỗi phút và chạy ngay khi khởi động (bù giờ còn thiếu sau restart, backend_design 7.1)
     add_job("hourly_pipeline", hourly_pipeline, trigger="interval", minutes=1, next_run_time=datetime.now(UTC))
+    add_job("device_status", device_status, trigger="interval", minutes=1)
+    add_job("notify_retry", notify_retry, trigger="interval", minutes=1)
+    add_job("cleanup", cleanup, trigger="cron", hour=3, minute=0)
 
 
 @asynccontextmanager
@@ -59,6 +68,7 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         scheduler.shutdown(wait=False)
     await events.hub.stop()
     await weather.close()
+    await notify.close()
     await get_engine().dispose()
 
 

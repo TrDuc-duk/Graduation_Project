@@ -214,6 +214,11 @@ def _imported_aggregate(h: ImportedHour) -> HourAggregate:
     )  # fmt: skip
 
 
+async def closed_rows_at(session: AsyncSession, hour_end: datetime) -> list[NodeHourly]:
+    """Dữ liệu giờ đã đóng của mọi node tại nhãn `hour_end` (cảnh báo giờ, bước 2 của đường ống)."""
+    return await repository.closed_rows_at(session, hour_end)
+
+
 async def latest_closable_hour(now: datetime) -> datetime:
     """Giờ `h` mới nhất đã qua mốc đóng: now ≥ h + hour_close_grace_s ("giờ đóng mới nhất", backend_design 8.4)."""
     grace = await settings_store.get("hour_close_grace_s")

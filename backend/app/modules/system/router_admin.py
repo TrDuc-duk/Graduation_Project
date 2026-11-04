@@ -15,6 +15,8 @@ from app.core.errors import AppError
 from app.core.i18n import t
 from app.modules.audit import service as audit
 from app.modules.auth.deps import AdminOnly, CurrentActor, lang_of
+from app.modules.notify import service as notify
+from app.modules.notify.telegram import TelegramError
 from app.modules.pipeline import service as pipeline
 from app.modules.system import service
 
@@ -137,6 +139,26 @@ def outbox_out(r) -> dict:
         "payload": r.payload, "available_at": _t(r.available_at), "attempts": r.attempts, "status": r.status,
         "processed_at": _t(r.processed_at), "last_error": r.last_error,
     }  # fmt: skip
+
+
+@router.post("/system/notify-test")
+async def notify_test(actor: AdminOnly, request: Request) -> dict:
+    """Gửi ngay một tin thử tới nhóm Telegram (chỉ admin); kênh tắt hoặc Telegram lỗi → 502 NOTIFY_FAILED kèm lý do."""
+    message = f"[THỬ] Tin thử từ hệ thống giám sát AQI, gửi bởi {actor.user.username} lúc {_t(timeutil.now())}."
+    try:
+        await notify.send_test(message)
+        ok, reason = True, None
+    except TelegramError as exc:
+        ok, reason = False, str(exc)
+    await run_in_transaction(
+        lambda s: audit.record(s, "system.notify_test", user_id=actor.user.id, username=actor.user.username,
+                               entity_type="notification", entity_id=None, changes={"ok": ok, "reason": reason},
+                               ip=actor.ip)
+    )  # fmt: skip
+    if not ok:
+        raise AppError("NOTIFY_FAILED", 502, t("errors.NOTIFY_FAILED", lang_of(request), reason=reason),
+                       {"reason": reason})  # fmt: skip
+    return {"ok": True}
 
 
 def _t(value):

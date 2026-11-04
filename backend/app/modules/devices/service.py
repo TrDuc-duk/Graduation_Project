@@ -9,6 +9,7 @@ from datetime import datetime, timedelta
 from geoalchemy2 import WKTElement
 from sqlalchemy import Row
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm.attributes import set_committed_value
 
 from app.core import settings_store
 from app.core.locks import address_key, node_address_locks
@@ -203,6 +204,69 @@ def effective_interval(node: Node) -> int | None:
     if node.interval_locked:
         return node.expected_interval_s
     return node.observed_interval_s or node.expected_interval_s
+
+
+def offline_after_s(node: Node, default_s: int) -> int:
+    """Ngưỡng mất kết nối của node (backend_design 9.3): `offline_after_s` Admin đặt; không có thì
+    `2 × chu kỳ hiệu lực + 5 phút`, tối thiểu 10 phút; chưa rõ chu kỳ thì `default_node_offline_after_s`.
+    Ví dụ node 30 phút → 65 phút; node 15 giây → 10 phút."""
+    if node.offline_after_s:
+        return node.offline_after_s
+    interval = effective_interval(node)
+    if interval is None:
+        return default_s
+    return max(2 * interval + 300, 600)
+
+
+def _connectivity_of(last_seen_at: datetime | None, now: datetime, after_s: int) -> str:
+    """online/offline theo tuổi của lần thấy đáng tin gần nhất; chưa từng thấy thì unknown."""
+    if last_seen_at is None:
+        return "unknown"
+    return "offline" if now - last_seen_at > timedelta(seconds=after_s) else "online"
+
+
+@dataclass(frozen=True)
+class ConnectivityChange:
+    """Một lần đổi trạng thái kết nối do job `device_status` phát hiện."""
+
+    subject_type: str  # node | gateway
+    subject_id: int | str
+    old: str
+    new: str
+
+
+async def update_connectivity(session: AsyncSession, now: datetime) -> list[ConnectivityChange]:
+    """Cập nhật `connectivity` của node/Gateway active theo `last_seen_at` (9.3). Node chỉ tính bản ghi đáng tin
+    (ingest giữ đúng `last_seen_at`); Gateway tính mọi request. Ingest vẫn đặt online ngay khi nhận dữ liệu."""
+    limits = await settings_store.get_many("gateway_offline_after_s", "default_node_offline_after_s")
+    changes: list[ConnectivityChange] = []
+    for node in await repository.active_nodes(session):
+        after = offline_after_s(node, limits["default_node_offline_after_s"])
+        new = _connectivity_of(node.last_seen_at, now, after)
+        if new != node.connectivity and await repository.set_connectivity(
+            session, "nodes", node.id, node.connectivity, new, now - timedelta(seconds=after)
+        ):
+            changes.append(ConnectivityChange("node", node.id, node.connectivity, new))
+            set_committed_value(node, "connectivity", new)  # đã ghi bằng UPDATE có điều kiện ở trên
+    gw_after = limits["gateway_offline_after_s"]
+    for gw in await repository.active_gateways(session):
+        new = _connectivity_of(gw.last_seen_at, now, gw_after)
+        if new != gw.connectivity and await repository.set_connectivity(
+            session, "gateways", gw.id, gw.connectivity, new, now - timedelta(seconds=gw_after)
+        ):
+            changes.append(ConnectivityChange("gateway", gw.id, gw.connectivity, new))
+            set_committed_value(gw, "connectivity", new)
+    return changes
+
+
+async def active_nodes(session: AsyncSession) -> list[Node]:
+    """Node đang active, theo id."""
+    return await repository.active_nodes(session)
+
+
+async def sensors_of(session: AsyncSession, node_id: int) -> list[NodeSensor]:
+    """Trạng thái từng cảm biến của node."""
+    return await repository.sensors_of(session, node_id)
 
 
 async def min_interval_of_gateway(session: AsyncSession, gateway_id: str, now: datetime) -> int | None:

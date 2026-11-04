@@ -3,6 +3,7 @@
 from fastapi import FastAPI
 
 from app.core.config import get_settings
+from app.modules.alerts.router_admin import router as alerts_admin_router
 from app.modules.assistant.router import router as assistant_router
 from app.modules.audit.router import router as audit_router
 from app.modules.auth.router import router as auth_router
@@ -37,6 +38,7 @@ def include_routers(app: FastAPI) -> None:
     app.include_router(models_admin_router, prefix=API_PREFIX)
     app.include_router(forecast_admin_router, prefix=API_PREFIX)
     app.include_router(system_admin_router, prefix=API_PREFIX)
+    app.include_router(alerts_admin_router, prefix=API_PREFIX)
     if settings.enable_dev_endpoints:
         app.include_router(dev_router, prefix=API_PREFIX)
     if settings.assistant_token:

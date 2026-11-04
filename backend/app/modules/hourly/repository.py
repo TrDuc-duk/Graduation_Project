@@ -127,3 +127,9 @@ async def coverage_stats(session: AsyncSession, since: datetime) -> dict:
         )
     ).one()
     return {"hours": row.hours, "coverage_avg": row.coverage_avg, "recompute_queue": row.recompute_queue}
+
+
+async def closed_rows_at(session: AsyncSession, hour_end: datetime) -> list[NodeHourly]:
+    """Các dòng đã đóng của nhãn giờ `hour_end`, theo node."""
+    stmt = select(NodeHourly).where(NodeHourly.hour_end == hour_end, NodeHourly.is_closed).order_by(NodeHourly.node_id)
+    return list((await session.scalars(stmt)).all())

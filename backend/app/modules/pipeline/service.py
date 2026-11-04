@@ -2,8 +2,8 @@
 
 Cron chỉ là bộ kích hoạt: mỗi lượt đi từ giờ chưa xong cũ nhất tới giờ đóng được mới nhất, không bỏ giờ nào,
 nên chạy trễ, chạy lại hay chạy bù sau restart đều cho cùng kết quả (R1, R2).
-Bước 1 đóng giờ, bước 3 đối chiếu, bước 4 dự báo. Bước 2, 5 (cảnh báo, M5) để trống: `alerts_done_at`,
-`forecast_alerts_done_at` giữ NULL và không dùng để xét giờ đã xong.
+Bước 1 đóng giờ, bước 2 cảnh báo giờ, bước 3 đối chiếu, bước 4 dự báo. Bước 5 (cảnh báo dự báo, phần AI làm sau)
+để trống: `forecast_alerts_done_at` giữ NULL và không dùng để xét giờ đã xong.
 Một bước có thể "chưa tới lúc" (dự báo trước `scheduled_for`, đang chờ thử lại): bỏ các bước sau của giờ đó, vẫn
 làm các giờ sau. Bước lỗi thật thì dừng lượt để giữ thứ tự, thử lại ở lần kích hoạt sau.
 """
@@ -18,6 +18,7 @@ from app.core import settings_store
 from app.core.db import run_in_transaction
 from app.core.locks import pipeline_lock
 from app.core.timeutil import floor_hour
+from app.modules.alerts import service as alerts
 from app.modules.forecast import evaluate as forecast_eval
 from app.modules.forecast import service as forecast
 from app.modules.hourly import service as hourly
@@ -40,6 +41,14 @@ async def _close(hour_end: datetime, now: datetime) -> dict:
     return {}
 
 
+async def _alerts(hour_end: datetime, now: datetime) -> dict:
+    """Bước 2: cảnh báo theo giờ. Chỉ giờ đóng mới nhất đổi trạng thái cảnh báo; giờ cũ khi chạy bù chỉ ghi lịch sử
+    (`late_exceedance`), không gửi Telegram, đặt `alerts_skipped = true` (7.1)."""
+    catchup = hour_end < await hourly.latest_closable_hour(now)
+    await run_in_transaction(lambda s: alerts.evaluate_hourly(s, hour_end, catchup=catchup))
+    return {"alerts_skipped": catchup}
+
+
 async def _evaluate(hour_end: datetime, now: datetime) -> dict:
     """Bước 3: đối chiếu lần đầu các dự báo có giờ đích là giờ vừa đóng."""
     await run_in_transaction(lambda s: forecast_eval.evaluate_target_hour(s, hour_end, now))
@@ -60,7 +69,12 @@ async def _forecast(hour_end: datetime, now: datetime) -> dict | None:
 
 
 # (cột ghi thời điểm xong, hàm chạy bước) theo đúng thứ tự; giờ "xong" khi mọi cột khác NULL
-STEPS: list[tuple[str, Step]] = [("closed_at", _close), ("eval_done_at", _evaluate), ("forecast_done_at", _forecast)]
+STEPS: list[tuple[str, Step]] = [
+    ("closed_at", _close),
+    ("alerts_done_at", _alerts),
+    ("eval_done_at", _evaluate),
+    ("forecast_done_at", _forecast),
+]
 
 
 def done_columns() -> tuple[str, ...]:
@@ -99,6 +113,7 @@ async def progress(session: AsyncSession, limit: int = 50) -> dict:
             {
                 "hour_end": r.hour_end,
                 "closed_at": r.closed_at,
+                "alerts_done_at": r.alerts_done_at,
                 "eval_done_at": r.eval_done_at,
                 "forecast_done_at": r.forecast_done_at,
                 "attempts": r.attempts,

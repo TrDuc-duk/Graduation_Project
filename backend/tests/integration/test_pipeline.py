@@ -129,4 +129,5 @@ async def test_job_and_progress(db, node, clock):
     assert scalar(db, "SELECT status FROM job_runs WHERE job = 'hourly_pipeline'") == "ok"
     async with get_sessionmaker()() as session:
         p = await service.progress(session)
-    assert (p["latest_hour"], p["steps"], p["pending"]) == (H14, ["closed_at", "eval_done_at", "forecast_done_at"], [])
+    steps = ["closed_at", "alerts_done_at", "eval_done_at", "forecast_done_at"]
+    assert (p["latest_hour"], p["steps"], p["pending"]) == (H14, steps, [])

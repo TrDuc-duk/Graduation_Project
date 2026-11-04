@@ -4,7 +4,7 @@ import asyncio
 
 from app.modules.realtime import limits
 from app.modules.realtime.hub_client import ClientQueue
-from app.modules.realtime.router import to_public
+from app.modules.realtime.router import to_admin, to_public
 
 
 def ev(kind: str, station: str = "ST001", **data) -> dict:
@@ -61,6 +61,23 @@ def test_to_public_allowlist_and_time_format():
     assert to_public({"type": "device_discovered", "station_code": "ST001", "data": {}}) is None
     assert to_public({"type": "measurement", "node_id": 7, "data": {}}) is None
     assert to_public({"type": "resync"}) == {"type": "resync"}
+
+
+def test_alert_and_device_events_only_reach_admin_channel():
+    """M5: `alert_*`, `device_status` chỉ cho kênh Admin; `station_status` (trạm công khai) cho cả hai kênh."""
+    alert = {"type": "alert_opened", "node_id": 1, "data": {"alert_id": 7, "severity": "critical", "message": "m"}}
+    device = {"type": "device_status", "gateway_id": "GW_001", "data": {"connectivity": "offline"}}
+    status = {"type": "station_status", "node_id": 1, "station_code": "ST001", "data": {"online": False}}
+    assert to_public(alert) is None and to_public(device) is None
+    assert to_public(status) == {"type": "station_status", "station_id": "ST001", "online": False}
+    assert to_admin(alert) == {
+        "type": "alert_opened",
+        "node_id": 1,
+        "alert_id": 7,
+        "severity": "critical",
+        "message": "m",
+    }
+    assert to_admin(device) == {"type": "device_status", "gateway_id": "GW_001", "connectivity": "offline"}
 
 
 async def test_connection_limits(db):

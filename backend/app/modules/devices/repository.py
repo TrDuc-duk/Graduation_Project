@@ -134,6 +134,29 @@ async def active_gateways(session: AsyncSession) -> list[Gateway]:
     return list((await session.scalars(select(Gateway).where(Gateway.status == "active").order_by(Gateway.id))).all())
 
 
+async def active_nodes(session: AsyncSession) -> list[Node]:
+    """Node đang active, theo id (đánh giá trạng thái kết nối và cảnh báo thiết bị)."""
+    return list((await session.scalars(select(Node).where(Node.status == "active").order_by(Node.id))).all())
+
+
+async def set_connectivity(
+    session: AsyncSession, table: str, key: object, old: str, new: str, cutoff: datetime | None
+) -> bool:
+    """Đổi `connectivity` của node/Gateway nếu trạng thái vẫn như lúc đọc và `last_seen_at` vẫn ứng với `new`
+    (so với `cutoff`). Ingest vừa đặt online với số đo mới thì câu lệnh không khớp, không ghi đè.
+    Trả True khi đã đổi."""
+    cond = {
+        "offline": "last_seen_at < :cutoff",
+        "online": "last_seen_at >= :cutoff",
+        "unknown": "last_seen_at IS NULL",
+    }[new]
+    r = await session.execute(
+        text(f"UPDATE {table} SET connectivity = :new WHERE id = :id AND connectivity = :old AND {cond}"),
+        {"new": new, "id": key, "old": old, "cutoff": cutoff},
+    )
+    return (r.rowcount or 0) > 0
+
+
 async def live_nodes(session: AsyncSession, network_id: int, addrs: list[int]) -> dict[int, Node]:
     """Node chưa retired đang giữ các địa chỉ trong mạng: {địa chỉ: Node}."""
     stmt = select(Node).where(Node.lora_network_id == network_id, Node.lora_addr.in_(addrs), Node.status != "retired")

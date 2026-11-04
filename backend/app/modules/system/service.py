@@ -13,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app import __version__
 from app.core import outbox, scheduler, security_events, settings_store
 from app.core.config import get_settings
+from app.modules.alerts import service as alerts
 from app.modules.devices import service as devices
 from app.modules.forecast import admin as forecast_admin
 from app.modules.hourly import service as hourly
@@ -95,7 +96,8 @@ async def _table_sizes(session: AsyncSession) -> list[dict]:
 
 
 async def overview(session: AsyncSession, now: datetime) -> dict:
-    """Chỉ số chính và việc cần làm (A2), chưa có phần cảnh báo (M5)."""
+    """Chỉ số chính và việc cần làm (A2): thiết bị, cảnh báo đang mở theo mức, ingest/độ phủ 24 giờ, dự báo,
+    sức khỏe."""
     since = now - DAY
     counts = await devices.status_counts(session)
     statuses = await forecast_admin.node_status(session)
@@ -111,7 +113,9 @@ async def overview(session: AsyncSession, now: datetime) -> dict:
     out_stats = await outbox.stats(session)
     progress = await pipeline.progress(session, limit=50)
     loaded = registry.current()
+    open_alerts = await alerts.open_counts(session)
     todo = [
+        {"kind": "critical_alerts", "count": open_alerts.get("critical", 0), "target": "/admin/alerts"},
         {"kind": "pending_devices", "count": pending, "target": "/admin/devices/pending"},
         {"kind": "sensor_error", "count": counts["sensor_error_nodes"], "target": "/admin/nodes"},
         {"kind": "battery_low", "count": counts["battery_low_nodes"], "target": "/admin/nodes"},
@@ -120,6 +124,7 @@ async def overview(session: AsyncSession, now: datetime) -> dict:
     ]
     return {
         "devices": counts,
+        "alerts": {"open": sum(open_alerts.values()), "by_severity": open_alerts},
         "ingest_24h": await telemetry.ingest_stats(session, since),
         "data_24h": await hourly.coverage_stats(session, since),
         "forecast": {

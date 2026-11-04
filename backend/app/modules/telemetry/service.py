@@ -165,3 +165,8 @@ async def batch_detail(session: AsyncSession, batch_id: int):
 async def ingest_stats(session: AsyncSession, since: datetime) -> dict:
     """Thống kê nhật ký telemetry từ `since` (Admin Tổng quan)."""
     return await repository.ingest_stats(session, since)
+
+
+async def trusted_by_ids(session: AsyncSession, node_id: int, ids: list[int]) -> list[Measurement]:
+    """Số đo đáng tin của node theo id (cảnh báo theo mẫu), theo (measured_at, id) tăng dần."""
+    return await repository.trusted_by_ids(session, node_id, ids)

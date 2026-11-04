@@ -40,6 +40,11 @@ class Settings(BaseSettings):
     model_dir: str = "/models/xgb"
     # Gốc URL công khai, dùng tạo đường dẫn trong thông báo
     public_base_url: str = ""
+    # Telegram (backend_design 9.4, P11): để trống một trong hai thì kênh tắt, tin ghi `skipped`
+    telegram_bot_token: str = ""
+    telegram_chat_id: str = ""
+    # Giới hạn lệnh gọi API trợ lý mỗi phút cho token (09-xiaozhi-mcp §6)
+    assistant_rate_limit_per_min: int = 60
     # Tài khoản admin đầu tiên cho scripts.create_admin (bí mật, chỉ trong .env; không truyền vào container chạy lâu)
     admin_username: str = ""
     admin_password: str = ""

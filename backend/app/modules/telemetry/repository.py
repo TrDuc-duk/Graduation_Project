@@ -440,3 +440,19 @@ async def ingest_stats(session: AsyncSession, since: datetime) -> dict:
         )
     ).one()
     return {k: int(v) for k, v in row._mapping.items()}
+
+
+async def trusted_by_ids(session: AsyncSession, node_id: int, ids: list[int]) -> list[Measurement]:
+    """Số đo đáng tin (không mang cờ EXCLUDE_MASK) của node trong danh sách id, theo (measured_at, id) tăng dần."""
+    if not ids:
+        return []
+    stmt = (
+        select(Measurement)
+        .where(
+            Measurement.node_id == node_id,
+            Measurement.id.in_(ids),
+            Measurement.qc_flags.op("&")(int(EXCLUDE_MASK)) == 0,
+        )
+        .order_by(Measurement.measured_at, Measurement.id)
+    )
+    return list((await session.scalars(stmt)).all())
