@@ -86,7 +86,12 @@
     "ALERT_RESOLVED": "Cảnh báo đã đóng.",
     "RULE_NOT_FOUND": "Không tìm thấy quy tắc cảnh báo.",
     "INVALID_RULE": "Quy tắc không hợp lệ: {reason}",
-    "NOTIFY_FAILED": "Không gửi được tin thử: {reason}"
+    "NOTIFY_FAILED": "Không gửi được tin thử: {reason}",
+    "USER_NOT_FOUND": "Không tìm thấy tài khoản.",
+    "USERNAME_TAKEN": "Tên đăng nhập đã tồn tại.",
+    "CANNOT_MODIFY_SELF": "Không thể khóa, đổi vai trò hoặc xóa chính tài khoản đang đăng nhập.",
+    "LAST_ADMIN": "Phải còn ít nhất một quản trị viên đang hoạt động.",
+    "INVALID_SETTINGS": "Cấu hình không hợp lệ."
   },
   "forecast": {
     "stale": "Dự báo từ {age} giờ trước.",

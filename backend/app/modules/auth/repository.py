@@ -91,3 +91,30 @@ async def active_sessions(session: AsyncSession, user_id: int, now: datetime) ->
 
 async def count_users(session: AsyncSession) -> int:
     return int(await session.scalar(select(func.count()).select_from(User)) or 0)
+
+
+async def list_users(session: AsyncSession) -> list[User]:
+    """Mọi tài khoản, theo tên đăng nhập."""
+    return list((await session.scalars(select(User).order_by(User.username))).all())
+
+
+async def lock_user(session: AsyncSession, user_id: int) -> User | None:
+    """Tài khoản theo id, khóa FOR UPDATE (sửa/xóa/đặt lại mật khẩu)."""
+    stmt = select(User).where(User.id == user_id).with_for_update().execution_options(populate_existing=True)
+    return (await session.scalars(stmt)).first()
+
+
+async def count_active_admins(session: AsyncSession) -> int:
+    """Số tài khoản admin đang hoạt động (khóa các dòng để hai thao tác song song không cùng hạ admin cuối)."""
+    stmt = select(User.id).where(User.role == "admin", User.is_active).with_for_update()
+    return len((await session.scalars(stmt)).all())
+
+
+async def active_session_counts(session: AsyncSession, now: datetime) -> dict[int, int]:
+    """Số phiên còn hiệu lực theo tài khoản (danh sách người dùng)."""
+    stmt = (
+        select(AuthSession.user_id, func.count())
+        .where(AuthSession.revoked_at.is_(None), AuthSession.expires_at > now)
+        .group_by(AuthSession.user_id)
+    )
+    return {uid: n for uid, n in (await session.execute(stmt)).all()}

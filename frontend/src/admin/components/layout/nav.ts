@@ -1,4 +1,4 @@
-import { BellRing, BrainCircuit, FileClock, Inbox, LayoutDashboard, type LucideIcon, RadioTower, Router, ScrollText, ServerCog, UserCog } from "lucide-react";
+import { BellRing, BrainCircuit, Database, FileClock, Inbox, LayoutDashboard, type LucideIcon, RadioTower, Router, ScrollText, ServerCog, SlidersHorizontal, UserCog, Users } from "lucide-react";
 import type { Role } from "@/admin/auth/store";
 
 export interface NavItem {
@@ -16,7 +16,7 @@ export interface NavGroup {
 
 const ALL: Role[] = ["admin", "operator"];
 
-/** Các trang Admin theo nhóm chức năng (P7: mọi trang đều xem được bởi admin và operator; thao tác chỉ-admin ẩn trong trang). */
+/** Các trang Admin theo nhóm chức năng (P7: operator không thấy Người dùng, Cấu hình; thao tác chỉ-admin khác ẩn trong trang). */
 export const NAV_GROUPS: NavGroup[] = [
   {
     label: "Giám sát",
@@ -37,6 +37,7 @@ export const NAV_GROUPS: NavGroup[] = [
     label: "Dữ liệu & dự báo",
     items: [
       { to: "/admin/forecast", label: "AI / Dự báo", icon: BrainCircuit, roles: ALL },
+      { to: "/admin/data", label: "Dữ liệu", icon: Database, roles: ALL },
       { to: "/admin/telemetry-logs", label: "Nhật ký telemetry", icon: ScrollText, roles: ALL },
     ],
   },
@@ -45,6 +46,8 @@ export const NAV_GROUPS: NavGroup[] = [
     items: [
       { to: "/admin/system", label: "Hệ thống", icon: ServerCog, roles: ALL },
       { to: "/admin/logs", label: "Nhật ký thao tác", icon: FileClock, roles: ALL },
+      { to: "/admin/users", label: "Người dùng", icon: Users, roles: ["admin"] },
+      { to: "/admin/config", label: "Cấu hình", icon: SlidersHorizontal, roles: ["admin"] },
     ],
   },
   { label: "Cá nhân", items: [{ to: "/admin/profile", label: "Tài khoản & phiên", icon: UserCog, roles: ALL }] },

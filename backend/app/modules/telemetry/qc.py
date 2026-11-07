@@ -29,3 +29,8 @@ EXCLUDE_MASK = QcFlag.UNTRUSTED_GATEWAY | QcFlag.TIME_UNRELIABLE | QcFlag.SUPERS
 def is_state_trusted(flags: int) -> bool:
     """True nếu bản ghi được phép cập nhật trạng thái vận hành và dùng cho tổng hợp (R18)."""
     return flags & EXCLUDE_MASK == 0
+
+
+def flag_names(flags: int) -> list[str]:
+    """Tên các cờ QC đang bật, theo thứ tự bit: 4864 → ['UNTRUSTED_GATEWAY', 'TIME_UNRELIABLE', 'SUPERSEDED']."""
+    return [f.name for f in QcFlag if f.name and flags & f]

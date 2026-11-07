@@ -65,3 +65,50 @@ export function toneOf(code: string): Tone {
   if (["info", "manual", "catchup", "acknowledged"].includes(code)) return "info";
   return "muted";
 }
+
+export const ROLE: Record<string, string> = { admin: "Quản trị viên", operator: "Vận hành" };
+
+export const SETTING_GROUP: Record<string, string> = {
+  public: "Trang công khai",
+  devices: "Thiết bị & kết nối",
+  quality: "Chất lượng dữ liệu",
+  limits: "Giới hạn tải",
+  telegram: "Thông báo Telegram",
+  system: "Hệ thống",
+  forecast: "Dự báo (chỉ xem)",
+};
+
+/** Tên và đơn vị của từng khóa app_settings (backend_design 15.2). */
+export const SETTING_LABEL: Record<string, { label: string; unit?: string; hint?: string }> = {
+  default_station_id: { label: "Trạm mặc định", hint: "Trang chủ khi không có vị trí và Xiaozhi dùng trạm này" },
+  gateway_offline_after_s: { label: "Gateway mất kết nối sau", unit: "giây" },
+  default_node_offline_after_s: { label: "Node mất kết nối sau (khi chưa rõ chu kỳ)", unit: "giây" },
+  address_quarantine_days: { label: "Cách ly địa chỉ LoRa của node ngưng hoạt động", unit: "ngày" },
+  gateway_flush_interval_s: { label: "Chu kỳ gửi batch của Gateway", unit: "giây", hint: "Hằng số firmware" },
+  gateway_heartbeat_interval_s: { label: "Chu kỳ heartbeat của Gateway", unit: "giây", hint: "Hằng số firmware" },
+  hourly_min_samples: { label: "Số mẫu tối thiểu để tính một giờ", unit: "mẫu" },
+  hour_close_grace_s: { label: "Chờ thêm trước khi đóng giờ", unit: "giây" },
+  stale_gap_factor: { label: "Hệ số phát hiện batch cũ", unit: "×" },
+  stale_send_tolerance_s: { label: "Dung sai gửi batch", unit: "giây" },
+  max_msg_gap: { label: "Khoảng hụt số thứ tự tin tối đa", unit: "tin" },
+  interval_max_iqr_ratio: { label: "Độ phân tán tối đa của chu kỳ đo", unit: "tỉ lệ" },
+  pm_spike_delta: { label: "Ngưỡng nhảy vọt PM", unit: "µg/m³" },
+  telemetry_gateway_limit_per_min: { label: "Request telemetry mỗi Gateway", unit: "/phút" },
+  telemetry_ip_error_limit_per_min: { label: "Request lỗi mỗi IP", unit: "/phút" },
+  telemetry_global_limit_per_min: { label: "Request telemetry toàn hệ thống", unit: "/phút" },
+  sse_max_per_ip: { label: "Kết nối realtime mỗi IP", unit: "kết nối" },
+  sse_max_per_admin: { label: "Kết nối realtime mỗi tài khoản Admin", unit: "kết nối" },
+  sse_max_total: { label: "Kết nối realtime toàn hệ thống", unit: "kết nối" },
+  sse_queue_size: { label: "Hàng đợi sự kiện mỗi kết nối", unit: "sự kiện" },
+  refresh_grace_s: { label: "Ân hạn khi làm mới phiên đồng thời", unit: "giây" },
+  telegram_enabled: { label: "Gửi cảnh báo qua Telegram" },
+  telegram_min_severity: { label: "Mức tối thiểu để gửi" },
+  disk_warn_pct: { label: "Cảnh báo khi ổ đĩa đầy", unit: "%" },
+  disk_critical_pct: { label: "Nghiêm trọng khi ổ đĩa đầy", unit: "%" },
+  public_horizons: { label: "Mốc dự báo công khai", unit: "giờ" },
+  forecast_confidence: { label: "Độ tin cậy theo mốc" },
+  forecast_catchup_max_hours: { label: "Chạy bù dự báo tối đa", unit: "giờ" },
+  forecast_late_after_s: { label: "Dự báo bị coi là muộn sau", unit: "giây" },
+  forecast_stale_max_h: { label: "Dự báo cũ tối đa", unit: "giờ" },
+  forecast_max_attempts: { label: "Số lần thử chạy dự báo", unit: "lần" },
+};

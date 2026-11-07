@@ -262,6 +262,86 @@ async def create_user(
     return user
 
 
+# ---------- quản lý người dùng (Admin, backend_design 11.8, A9) ----------
+
+
+class UserAdminError(Exception):
+    """Thao tác quản lý người dùng bị từ chối: mã lỗi API + HTTP."""
+
+    def __init__(self, code: str, status: int):
+        super().__init__(code)
+        self.code, self.status = code, status
+
+
+async def list_users(session: AsyncSession, now: datetime) -> list[tuple[User, int]]:
+    """Mọi tài khoản kèm số phiên còn hiệu lực."""
+    counts = await repository.active_session_counts(session, now)
+    return [(u, counts.get(u.id, 0)) for u in await repository.list_users(session)]
+
+
+async def add_user(session: AsyncSession, username: str, password: str, role: str, full_name: str | None,
+                   now: datetime) -> User:  # fmt: skip
+    """Tạo tài khoản mới; tên đăng nhập đã có → 409 USERNAME_TAKEN."""
+    if await repository.user_by_username(session, username.strip().lower()) is not None:
+        raise UserAdminError("USERNAME_TAKEN", 409)
+    user = User(username=username.strip().lower(), full_name=full_name, password_hash=security.hash_password(password),
+                role=role, is_active=True, failed_login_count=0, password_changed_at=now)  # fmt: skip
+    session.add(user)
+    await session.flush()
+    return user
+
+
+async def update_user(
+    session: AsyncSession, actor_id: int, user_id: int, changes: dict, now: datetime
+) -> tuple[User, dict]:
+    """Sửa họ tên, vai trò, khóa/mở tài khoản. Không cho tự đổi vai trò/khóa chính mình, không bỏ admin hoạt động
+    cuối cùng. Khóa tài khoản thì thu hồi mọi phiên. Trả (tài khoản, thay đổi {trường: {old, new}})."""
+    user = await _locked_user(session, user_id)
+    demotes = changes.get("role", user.role) != "admin" or changes.get("is_active", user.is_active) is False
+    self_change = ("role" in changes and changes["role"] != user.role) or changes.get("is_active") is False
+    if user.id == actor_id and self_change:
+        raise UserAdminError("CANNOT_MODIFY_SELF", 409)
+    if user.role == "admin" and user.is_active and demotes and await repository.count_active_admins(session) <= 1:
+        raise UserAdminError("LAST_ADMIN", 409)
+    diff = {}
+    for key in ("full_name", "role", "is_active"):
+        if key in changes and getattr(user, key) != changes[key]:
+            diff[key] = {"old": getattr(user, key), "new": changes[key]}
+            setattr(user, key, changes[key])
+    if diff.get("is_active", {}).get("new") is False:
+        await revoke_all_sessions(session, user.id, "user_disabled", now)
+    return user, diff
+
+
+async def delete_user(session: AsyncSession, actor_id: int, user_id: int, now: datetime) -> User:
+    """Xóa tài khoản (không phải chính mình, không phải admin hoạt động cuối). Thu hồi phiên trước để các stream đang
+    mở nhận `auth_end`; nhật ký thao tác giữ lại (user_id = NULL)."""
+    user = await _locked_user(session, user_id)
+    if user.id == actor_id:
+        raise UserAdminError("CANNOT_MODIFY_SELF", 409)
+    if user.role == "admin" and user.is_active and await repository.count_active_admins(session) <= 1:
+        raise UserAdminError("LAST_ADMIN", 409)
+    await revoke_all_sessions(session, user.id, "admin", now)
+    await session.delete(user)
+    return user
+
+
+async def reset_password(session: AsyncSession, user_id: int, new_password: str, now: datetime) -> User:
+    """Admin đặt mật khẩu mới (≥ 10 ký tự): bỏ khóa đăng nhập sai, thu hồi mọi phiên của người đó."""
+    user = await _locked_user(session, user_id)
+    user.password_hash = security.hash_password(new_password)
+    user.password_changed_at, user.failed_login_count, user.locked_until = now, 0, None
+    await revoke_all_sessions(session, user.id, "password_changed", now)
+    return user
+
+
+async def _locked_user(session: AsyncSession, user_id: int) -> User:
+    user = await repository.lock_user(session, user_id)
+    if user is None:
+        raise UserAdminError("USER_NOT_FOUND", 404)
+    return user
+
+
 async def _revoke(session: AsyncSession, auth_session: AuthSession, reason: str, now: datetime) -> None:
     """Ghi thu hồi và phát `session_revoked` trong cùng transaction (chỉ giao sau commit)."""
     auth_session.revoked_at, auth_session.revoke_reason = now, reason

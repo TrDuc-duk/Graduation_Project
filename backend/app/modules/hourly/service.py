@@ -3,6 +3,7 @@
 from dataclasses import asdict, dataclass
 from datetime import date, datetime, timedelta
 
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core import events, outbox, settings_store
@@ -217,6 +218,23 @@ def _imported_aggregate(h: ImportedHour) -> HourAggregate:
 async def closed_rows_at(session: AsyncSession, hour_end: datetime) -> list[NodeHourly]:
     """Dữ liệu giờ đã đóng của mọi node tại nhãn `hour_end` (cảnh báo giờ, bước 2 của đường ống)."""
     return await repository.closed_rows_at(session, hour_end)
+
+
+async def completeness(session: AsyncSession, start: datetime, end: datetime) -> list:
+    """Số mẫu, số bị loại, độ phủ theo (node, giờ) trong (start, end] cho heatmap; giờ thiếu không có dòng."""
+    return await repository.completeness(session, start, end)
+
+
+async def stream_hours(session: AsyncSession, node_id: int, start: datetime, end: datetime):
+    """Các giờ của node trong (start, end], cũ → mới, đọc dần (xuất CSV theo giờ)."""
+    stmt = (
+        select(NodeHourly)
+        .where(NodeHourly.node_id == node_id, NodeHourly.hour_end > start, NodeHourly.hour_end <= end)
+        .order_by(NodeHourly.hour_end)
+    )
+    result = await session.stream_scalars(stmt.execution_options(yield_per=1000))
+    async for h in result:
+        yield h
 
 
 async def latest_closable_hour(now: datetime) -> datetime:

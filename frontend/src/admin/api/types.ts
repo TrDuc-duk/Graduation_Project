@@ -409,3 +409,61 @@ export interface AlertRule {
   enabled: boolean;
   updated_at: string | null;
 }
+
+// --- M6: người dùng, cấu hình, dữ liệu (auth/router_admin, system/router_admin, dataops/router_admin) ---
+
+export interface UserRow {
+  id: number;
+  username: string;
+  full_name: string | null;
+  role: "admin" | "operator";
+  is_active: boolean;
+  last_login_at: string | null;
+  locked_until: string | null; // tạm khóa do đăng nhập sai nhiều lần
+  password_changed_at: string;
+  active_sessions: number;
+}
+
+export interface UserSession {
+  sid: string;
+  created_at: string;
+  last_seen_at: string;
+  expires_at: string;
+  user_agent: string | null;
+  ip: string | null;
+  current: boolean;
+}
+
+export type SettingGroup = "public" | "devices" | "quality" | "limits" | "telegram" | "system" | "forecast";
+
+export interface SettingItem {
+  key: string;
+  value: unknown;
+  default: unknown;
+  group: SettingGroup;
+  editable: boolean;
+  kind: "int" | "float" | "bool" | "choice" | "station" | "readonly";
+  min: number | null;
+  max: number | null;
+  choices: string[];
+  updated_at: string | null;
+  updated_by: string | null;
+}
+
+export interface CompletenessRow {
+  id: number;
+  station_code: string;
+  name: string;
+  status: string;
+  is_simulated: boolean;
+  samples: (number | null)[]; // theo thứ tự `hours`; null = không có dòng node_hourly
+  excluded: number[];
+  coverage: (number | null)[];
+}
+
+export interface Completeness {
+  from: string;
+  to: string;
+  hours: string[]; // nhãn giờ (hour_end), ISO +07:00
+  nodes: CompletenessRow[];
+}

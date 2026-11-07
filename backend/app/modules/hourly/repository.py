@@ -133,3 +133,15 @@ async def closed_rows_at(session: AsyncSession, hour_end: datetime) -> list[Node
     """Các dòng đã đóng của nhãn giờ `hour_end`, theo node."""
     stmt = select(NodeHourly).where(NodeHourly.hour_end == hour_end, NodeHourly.is_closed).order_by(NodeHourly.node_id)
     return list((await session.scalars(stmt)).all())
+
+
+async def completeness(session: AsyncSession, start: datetime, end: datetime) -> list[Row]:
+    """(node_id, hour_end, n_samples, n_excluded, coverage) của mọi dòng giờ trong (start, end]."""
+    stmt = (
+        select(
+            NodeHourly.node_id, NodeHourly.hour_end, NodeHourly.n_samples, NodeHourly.n_excluded, NodeHourly.coverage
+        )
+        .where(NodeHourly.hour_end > start, NodeHourly.hour_end <= end)
+        .order_by(NodeHourly.node_id, NodeHourly.hour_end)
+    )
+    return list((await session.execute(stmt)).all())

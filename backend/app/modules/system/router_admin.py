@@ -5,11 +5,12 @@ URL DB hay secret: lỗi job/outbox chỉ là thông điệp đã lưu.
 """
 
 from datetime import datetime
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Path, Query, Request
+from pydantic import BaseModel, ConfigDict, Field
 
-from app.core import outbox, scheduler, security_events, timeutil
+from app.core import outbox, scheduler, security_events, settings_store, timeutil
 from app.core.db import run_in_transaction
 from app.core.errors import AppError
 from app.core.i18n import t
@@ -18,7 +19,7 @@ from app.modules.auth.deps import AdminOnly, CurrentActor, lang_of
 from app.modules.notify import service as notify
 from app.modules.notify.telegram import TelegramError
 from app.modules.pipeline import service as pipeline
-from app.modules.system import service
+from app.modules.system import service, settings
 
 router = APIRouter(prefix="/admin", tags=["admin"])
 
@@ -159,6 +160,42 @@ async def notify_test(actor: AdminOnly, request: Request) -> dict:
         raise AppError("NOTIFY_FAILED", 502, t("errors.NOTIFY_FAILED", lang_of(request), reason=reason),
                        {"reason": reason})  # fmt: skip
     return {"ok": True}
+
+
+class SettingsIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    values: dict[str, Any] = Field(min_length=1)
+
+
+@router.get("/settings")
+async def get_settings_(_: AdminOnly) -> dict:
+    """Mọi khóa `app_settings` với giá trị hiện hành, mặc định, nhóm, ràng buộc (chỉ admin, P7)."""
+    items = await run_in_transaction(settings.list_settings)
+    for item in items:
+        item["updated_at"] = _t(item["updated_at"])
+    return {"items": items}
+
+
+@router.patch("/settings")
+async def patch_settings(body: SettingsIn, actor: AdminOnly, request: Request) -> dict:
+    """Sửa nhiều khóa một lần (chỉ admin). Một khóa sai → 422 INVALID_SETTINGS kèm lỗi từng khóa, không ghi gì."""
+
+    async def work(s):
+        errors = await settings.validate(s, body.values)
+        if errors:
+            raise AppError("INVALID_SETTINGS", 422, t("errors.INVALID_SETTINGS", lang_of(request)), {"fields": errors})
+        changes = await settings.save(s, body.values, actor.user.id)
+        if changes:
+            await audit.record(s, "settings.update", user_id=actor.user.id, username=actor.user.username,
+                               entity_type="app_settings", entity_id=None, changes=changes, ip=actor.ip)  # fmt: skip
+        return changes
+
+    changes = await run_in_transaction(work)
+    settings_store.clear_cache()  # tiến trình này đọc giá trị mới ngay; tiến trình khác làm mới sau ≤ 30 giây
+    items = await run_in_transaction(settings.list_settings)
+    for item in items:
+        item["updated_at"] = _t(item["updated_at"])
+    return {"changed": sorted(changes), "items": items}
 
 
 def _t(value):

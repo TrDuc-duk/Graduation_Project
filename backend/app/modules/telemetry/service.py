@@ -2,7 +2,7 @@
 
 from datetime import datetime, timedelta
 
-from sqlalchemy import Row
+from sqlalchemy import Row, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.db import run_in_transaction
@@ -170,3 +170,15 @@ async def ingest_stats(session: AsyncSession, since: datetime) -> dict:
 async def trusted_by_ids(session: AsyncSession, node_id: int, ids: list[int]) -> list[Measurement]:
     """Số đo đáng tin của node theo id (cảnh báo theo mẫu), theo (measured_at, id) tăng dần."""
     return await repository.trusted_by_ids(session, node_id, ids)
+
+
+async def stream_readings(session: AsyncSession, node_id: int, start: datetime, end: datetime):
+    """Số đo thô của node trong (start, end], cũ → mới, đọc dần theo từng phần (xuất CSV không nạp hết vào bộ nhớ)."""
+    stmt = (
+        select(Measurement)
+        .where(Measurement.node_id == node_id, Measurement.measured_at > start, Measurement.measured_at <= end)
+        .order_by(Measurement.measured_at, Measurement.id)
+    )
+    result = await session.stream_scalars(stmt.execution_options(yield_per=1000))
+    async for m in result:
+        yield m

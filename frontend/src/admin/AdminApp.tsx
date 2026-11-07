@@ -3,7 +3,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { Link, Route, Routes } from "react-router";
 import { adminKeys } from "@/admin/api/client";
-import { RequireAuth } from "@/admin/auth/guards";
+import { RequireAuth, RoleGuard } from "@/admin/auth/guards";
 import { onSessionEnd, refreshSession } from "@/admin/auth/session";
 import { useAuth } from "@/admin/auth/store";
 import { AdminLayout } from "@/admin/components/layout/AdminLayout";
@@ -11,6 +11,8 @@ import { EmptyPanel } from "@/admin/components/states";
 import { TooltipProvider } from "@/admin/components/ui/tooltip";
 import { AlertsPage } from "@/admin/pages/AlertsPage";
 import { AuditLogsPage } from "@/admin/pages/AuditLogsPage";
+import { ConfigPage } from "@/admin/pages/ConfigPage";
+import { DataPage } from "@/admin/pages/DataPage";
 import { ForecastPage } from "@/admin/pages/ForecastPage";
 import { GatewayDetailPage, GatewaysPage } from "@/admin/pages/GatewaysPage";
 import { LoginPage } from "@/admin/pages/LoginPage";
@@ -21,6 +23,7 @@ import { PendingPage } from "@/admin/pages/PendingPage";
 import { ProfilePage } from "@/admin/pages/ProfilePage";
 import { SystemPage } from "@/admin/pages/SystemPage";
 import { TelemetryLogsPage } from "@/admin/pages/TelemetryLogsPage";
+import { UsersPage } from "@/admin/pages/UsersPage";
 
 export const REFRESH_AHEAD_MS = 60_000; // làm mới chủ động khoảng 1 phút trước khi access token hết hạn
 
@@ -64,9 +67,12 @@ export default function AdminApp() {
             <Route path="gateways" element={<GatewaysPage />} />
             <Route path="gateways/:id" element={<GatewayDetailPage />} />
             <Route path="forecast" element={<ForecastPage />} />
+            <Route path="data" element={<DataPage />} />
             <Route path="telemetry-logs" element={<TelemetryLogsPage />} />
             <Route path="system" element={<SystemPage />} />
             <Route path="logs" element={<AuditLogsPage />} />
+            <Route path="users" element={<RoleGuard roles={["admin"]}><UsersPage /></RoleGuard>} />
+            <Route path="config" element={<RoleGuard roles={["admin"]}><ConfigPage /></RoleGuard>} />
             <Route path="profile" element={<ProfilePage />} />
             <Route
               path="*"

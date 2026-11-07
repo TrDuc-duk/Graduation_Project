@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Pencil, PowerOff, Trash2 } from "lucide-react";
-import { useState } from "react";
-import { Link, useNavigate, useParams } from "react-router";
+import { useEffect, useRef, useState } from "react";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { ApiError } from "@/api/client";
 import { adminKeys, adminRequest } from "@/admin/api/client";
 import { qs, useAdminQuery } from "@/admin/api/hooks";
@@ -204,13 +204,22 @@ const PAGE = 50;
 
 function Readings({ nodeId }: { nodeId: number }) {
   const [page, setPage] = useState(1);
-  const q = useAdminQuery<Page<Reading>>("nodes", `/admin/nodes/${nodeId}/readings${qs({ page, page_size: PAGE })}`);
+  const [params] = useSearchParams(); // từ heatmap độ phủ: ?from=&to= của một giờ
+  const from = params.get("from");
+  const to = params.get("to");
+  const q = useAdminQuery<Page<Reading>>("nodes", `/admin/nodes/${nodeId}/readings${qs({ page, page_size: PAGE, from, to })}`);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (from && q.data) ref.current?.scrollIntoView?.({ block: "start" }); // mở từ heatmap: cuộn tới bảng dữ liệu thô
+  }, [from, q.data]);
+  const title = from && to ? `Dữ liệu thô ${formatDateTime(from)} – ${formatDateTime(to)}` : "Dữ liệu thô 24 giờ";
   return (
-    <DataPanel title="Dữ liệu thô 24 giờ" description="Mọi bản ghi kể cả bản bị loại khỏi tổng hợp, kèm cờ chất lượng (hàng chữ xám là bản bị loại)." className="tw:mt-4"
+    <div ref={ref}>
+    <DataPanel title={title} description="Mọi bản ghi kể cả bản bị loại khỏi tổng hợp, kèm cờ chất lượng (hàng chữ xám là bản bị loại)." className="tw:mt-4"
                footer={q.data && q.data.items.length > 0 && <Pagination page={page} pageSize={PAGE} total={q.data.total} onPage={setPage} />}>
       {q.isPending && <LoadingRows />}
       {q.isError && <ErrorPanel message={q.error.message} onRetry={() => void q.refetch()} />}
-      {q.data && q.data.items.length === 0 && <EmptyPanel title="Không có số đo trong 24 giờ qua" />}
+      {q.data && q.data.items.length === 0 && <EmptyPanel title={from ? "Không có số đo trong khoảng này" : "Không có số đo trong 24 giờ qua"} />}
       {q.data && q.data.items.length > 0 && (
         <Table>
           <TableHeader>
@@ -238,5 +247,6 @@ function Readings({ nodeId }: { nodeId: number }) {
         </Table>
       )}
     </DataPanel>
+    </div>
   );
 }

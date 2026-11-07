@@ -28,10 +28,10 @@ async function send(path: string, token: string | null, { method = "GET", body, 
 }
 
 /**
- * Gọi API Admin với Bearer. 401 `UNAUTHORIZED` (token hết hạn) → refresh một lần rồi gửi lại; vẫn lỗi hoặc
- * `SESSION_REVOKED` → kết thúc phiên (về trang đăng nhập). Lỗi khác (403, 404, 409, 422…) trả nguyên ApiError.
+ * Gọi API Admin với Bearer, trả Response đã OK. 401 `UNAUTHORIZED` (token hết hạn) → refresh một lần rồi gửi lại;
+ * vẫn lỗi hoặc `SESSION_REVOKED` → kết thúc phiên (về trang đăng nhập). Lỗi khác (403, 404, 409, 422…) → ApiError.
  */
-export async function adminRequest<T>(path: string, options: AdminRequestOptions = {}): Promise<T> {
+async function adminFetch(path: string, options: AdminRequestOptions): Promise<Response> {
   let token = useAuth.getState().accessToken;
   if (!token && !(await refreshSession())) throw new ApiError("Phiên đăng nhập đã kết thúc", "UNAUTHORIZED", false, 401);
   token = useAuth.getState().accessToken;
@@ -52,7 +52,28 @@ export async function adminRequest<T>(path: string, options: AdminRequestOptions
     }
   }
   if (!res.ok) throw await toApiError(res);
-  return (await res.json()) as T;
+  return res;
+}
+
+/** Gọi API Admin, trả JSON (204 No Content → undefined). */
+export async function adminRequest<T>(path: string, options: AdminRequestOptions = {}): Promise<T> {
+  const res = await adminFetch(path, options);
+  return (res.status === 204 ? undefined : await res.json()) as T;
+}
+
+/** Tải file từ API Admin (cần Bearer nên không dùng được thẻ <a href>): lấy tên file từ Content-Disposition. */
+export async function adminDownload(path: string, fallbackName: string): Promise<string> {
+  const res = await adminFetch(path, {});
+  const name = /filename="([^"]+)"/.exec(res.headers.get("Content-Disposition") ?? "")?.[1] ?? fallbackName;
+  const url = URL.createObjectURL(await res.blob());
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = name;
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  return name;
 }
 
 /** Khóa cache của khu Admin: xóa cả nhóm khi đăng xuất/thu hồi để không lộ dữ liệu của tài khoản trước. */

@@ -86,7 +86,12 @@
     "ALERT_RESOLVED": "The alert is already resolved.",
     "RULE_NOT_FOUND": "Alert rule not found.",
     "INVALID_RULE": "Invalid alert rule: {reason}",
-    "NOTIFY_FAILED": "Could not send the test message: {reason}"
+    "NOTIFY_FAILED": "Could not send the test message: {reason}",
+    "USER_NOT_FOUND": "User not found.",
+    "USERNAME_TAKEN": "The username is already taken.",
+    "CANNOT_MODIFY_SELF": "You cannot disable, change the role of, or delete the account you are signed in with.",
+    "LAST_ADMIN": "At least one active administrator must remain.",
+    "INVALID_SETTINGS": "Invalid settings."
   },
   "forecast": {
     "stale": "Forecast from {age} hours ago.",

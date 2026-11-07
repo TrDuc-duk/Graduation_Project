@@ -18,7 +18,7 @@ from app.modules.auth.deps import CurrentActor, lang_of
 from app.modules.devices import service as devices
 from app.modules.telemetry import service
 from app.modules.telemetry.models import IngestBatch, Measurement
-from app.modules.telemetry.qc import QcFlag
+from app.modules.telemetry.qc import flag_names
 
 router = APIRouter(prefix="/admin", tags=["admin"])
 
@@ -185,11 +185,6 @@ def batch_out(b: IngestBatch) -> dict:
         "stale_suspected": b.stale_suspected, "stale_reason": b.stale_reason, "possible_age_s": b.possible_age_s,
         "error": b.error, "processing_ms": b.processing_ms, "attempts": b.attempts,
     }  # fmt: skip
-
-
-def flag_names(flags: int) -> list[str]:
-    """Tên các cờ QC đang bật, theo thứ tự bit: 4864 → ['UNTRUSTED_GATEWAY', 'TIME_UNRELIABLE', 'SUPERSEDED']."""
-    return [f.name for f in QcFlag if flags & f]
 
 
 def _t(value):
