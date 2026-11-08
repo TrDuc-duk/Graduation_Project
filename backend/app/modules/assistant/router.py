@@ -4,6 +4,7 @@ Chỉ đọc, xác thực bằng `Authorization: Bearer <ASSISTANT_TOKEN>`; ch�
 Reverse proxy không định tuyến nhóm này ra Internet. Mỗi lần gọi ghi một dòng assistant_calls và một dòng log.
 """
 
+import hashlib
 import logging
 import time
 from collections.abc import Awaitable, Callable
@@ -13,6 +14,7 @@ from fastapi import APIRouter, Depends, Header
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core import ratelimit, security_events
 from app.core.config import get_settings
 from app.core.db import run_in_transaction
 from app.core.errors import AssistantError
@@ -25,10 +27,19 @@ log = logging.getLogger(__name__)
 
 
 async def require_token(authorization: Annotated[str | None, Header()] = None) -> None:
-    """Chỉ cho token trợ lý (quyền assistant:read); so sánh thời gian hằng, không ghi token vào log."""
+    """Chỉ cho token trợ lý (quyền assistant:read); so sánh thời gian hằng, không ghi token vào log.
+
+    Token đúng thì đếm lệnh gọi theo token (khóa là sha256, không giữ token gốc): quá
+    ASSISTANT_RATE_LIMIT_PER_MIN lần/phút → 429 RATE_LIMITED để chatbot báo người dùng hỏi chậm lại.
+    """
     token = authorization[7:].strip() if authorization and authorization.startswith("Bearer ") else None
-    if not matches_any(token, [get_settings().assistant_token]):
+    settings = get_settings()
+    if not matches_any(token, [settings.assistant_token]):
         raise AssistantError("UNAUTHORIZED", 401, "Thiếu hoặc sai token trợ lý.")
+    key = "assistant:" + hashlib.sha256(token.encode()).hexdigest()
+    if not await ratelimit.hit(key, settings.assistant_rate_limit_per_min):
+        await security_events.record_now("rate_limited", "warning", scope="assistant")
+        raise AssistantError("RATE_LIMITED", 429, "Trợ lý đang nhận quá nhiều câu hỏi, vui lòng hỏi lại sau ít phút.")
 
 
 router = APIRouter(prefix="/assistant", tags=["assistant"], dependencies=[Depends(require_token)])

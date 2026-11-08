@@ -67,3 +67,21 @@ async def test_bridge_tools_against_real_backend(db, clock, tools, live_server):
     assert (missing["ok"], missing["code"]) == (False, "STATION_NOT_FOUND")
     bad = await call(tools.get_history_summary, {"station": "ST001", "hours": 100})
     assert (bad["ok"], bad["code"]) == (False, "INVALID_PARAMS")
+
+
+@pytest.mark.skipif(not BRIDGE.exists(), reason="không có mã xiaozhi-bridge")
+async def test_bridge_reads_rate_limit_and_backend_down(db, tools, live_server, monkeypatch):
+    """Backend thật trả 429 RATE_LIMITED → tool trả nguyên câu tiếng Việt; backend tắt → BACKEND_UNAVAILABLE."""
+    from app.core.config import get_settings
+
+    monkeypatch.setenv("ASSISTANT_RATE_LIMIT_PER_MIN", "1")
+    get_settings.cache_clear()
+    try:
+        assert (await call(tools.list_stations, {}))["ok"] is True
+        limited = await call(tools.list_stations, {})
+        assert (limited["ok"], limited["code"]) == (False, "RATE_LIMITED") and limited["message_vi"]
+    finally:
+        get_settings.cache_clear()
+    monkeypatch.setenv("API_BASE", "http://127.0.0.1:9/api/v1/assistant")  # cổng không có dịch vụ
+    down = await call(tools.get_current_air_quality, {"station": "ST001"})
+    assert (down["ok"], down["code"]) == (False, "BACKEND_UNAVAILABLE")

@@ -23,6 +23,7 @@ from mcp_pipe import McpServer, load_tools  # noqa: E402
 TOKEN = "bridge-test-token"
 CURRENT = {"ok": True, "station": {"code": "ST001", "name": "Bách Khoa"}, "aqi": 119, "summary_vi": "AQI 119"}
 NOT_FOUND = {"ok": False, "code": "STATION_NOT_FOUND", "message_vi": "Không tìm thấy trạm", "stations": []}
+LIMITED = {"ok": False, "code": "RATE_LIMITED", "message_vi": "Trợ lý đang quá tải, vui lòng hỏi lại sau."}
 
 
 class FakeBackend(BaseHTTPRequestHandler):
@@ -35,6 +36,8 @@ class FakeBackend(BaseHTTPRequestHandler):
         if self.path.startswith("/api/v1/assistant/slow"):
             time.sleep(1.5)
             return self._send(200, {"ok": True})
+        if self.path.startswith("/api/v1/assistant/busy"):
+            return self._send(429, LIMITED)
         if self.path.startswith("/api/v1/assistant/broken"):
             return self._send(500, "Internal Server Error", raw=True)
         if self.path.endswith("/current") and ("ST001" in self.path or "B%C3%A1ch" in self.path):
@@ -131,6 +134,10 @@ class BridgeTest(unittest.TestCase):
     def test_backend_error_is_forwarded(self):
         data, is_error = self.call("get_current_air_quality", {"station": "XYZ"})
         self.assertEqual((data, is_error), (NOT_FOUND, True))
+
+    def test_rate_limited_is_forwarded_with_vietnamese_message(self):
+        """429 RATE_LIMITED của backend đến tay chatbot nguyên câu tiếng Việt (không thành BACKEND_UNAVAILABLE)."""
+        self.assertEqual(aqi_tools.call_api("/busy"), LIMITED)
 
     def test_timeout_and_bad_response_become_backend_unavailable(self):
         os.environ["API_TIMEOUT_S"] = "0.3"

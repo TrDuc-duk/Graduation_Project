@@ -205,3 +205,43 @@ async def test_current_hourly_aqi_matches_public_api(client, db, clock):
     assert body["aqi_instant"] == public["latest"]["aqi_instant"] and body["pm25"] == 80.0
     assert body["measured_at"] == "2026-10-15T14:00:10+07:00"
     assert "AQI giờ 119" in body["summary_vi"] and "từ 13:00 đến 14:00" in body["summary_vi"]
+
+
+# ---------- giới hạn tần suất, phạm vi (09-xiaozhi-mcp §6–7) ----------
+
+
+async def test_rate_limit_per_token(client, db):
+    """Quá 60 lệnh/phút cho token → 429 RATE_LIMITED có câu tiếng Việt; token sai không tốn lượt của token đúng."""
+    add_node(db, 1, name="Bách Khoa")
+    for _ in range(5):
+        assert (await client.get(f"{URL}/stations", headers={"Authorization": "Bearer sai"})).status_code == 401
+    codes = [(await get(client, "/stations")).status_code for _ in range(61)]
+    assert codes[:60] == [200] * 60 and codes[60] == 429
+    body = (await get(client, "/stations")).json()
+    assert (body["ok"], body["code"]) == (False, "RATE_LIMITED") and "hỏi lại sau" in body["message_vi"]
+    assert rows(db, "SELECT details->>'scope' FROM security_events WHERE kind = 'rate_limited'") == [("assistant",)] * 2
+
+
+async def test_rate_limit_is_configurable(client, db, monkeypatch):
+    from app.core.config import get_settings
+
+    monkeypatch.setenv("ASSISTANT_RATE_LIMIT_PER_MIN", "2")
+    get_settings.cache_clear()
+    try:
+        codes = [(await get(client, "/stations")).status_code for _ in range(3)]
+        assert codes == [200, 200, 429]
+    finally:
+        get_settings.cache_clear()
+
+
+def test_only_read_endpoints_no_admin_tools():
+    """API trợ lý chỉ có 4 GET dữ liệu môi trường/dự báo: không có lệnh ghi, không có pin/cảnh báo/Gateway."""
+    from app.modules.assistant.router import router
+
+    routes = {(m, r.path) for r in router.routes for m in r.methods}
+    assert routes == {
+        ("GET", "/assistant/stations"),
+        ("GET", "/assistant/stations/{ref}/current"),
+        ("GET", "/assistant/stations/{ref}/summary"),
+        ("GET", "/assistant/stations/{ref}/forecast"),
+    }
