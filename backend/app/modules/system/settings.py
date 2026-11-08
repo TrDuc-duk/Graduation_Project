@@ -10,7 +10,7 @@ from typing import Any
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core import settings_store
+from app.core import locks, settings_store
 from app.modules.devices import service as devices
 
 
@@ -90,9 +90,19 @@ async def list_settings(session: AsyncSession) -> list[dict]:
     return out
 
 
-async def validate(session: AsyncSession, values: dict[str, Any]) -> dict[str, str]:
+async def lock_current(session: AsyncSession) -> dict[str, Any]:
+    """Giữ khóa sửa cấu hình đến hết transaction rồi đọc giá trị hiện hành thẳng từ DB (không qua cache 30 giây).
+
+    Dùng ở đầu mọi lần sửa: kiểm tra ràng buộc giữa các khóa và giá trị `old` trong nhật ký đều dựa trên DB thật.
+    """
+    await locks.settings_lock(session)
+    rows = (await session.execute(text("SELECT key, value FROM app_settings"))).all()
+    return {**settings_store.DEFAULTS, **{r.key: r.value for r in rows}}
+
+
+async def validate(session: AsyncSession, values: dict[str, Any], current: dict[str, Any]) -> dict[str, str]:
     """Lỗi theo khóa (rỗng = hợp lệ): khóa lạ, khóa chỉ xem, sai kiểu/khoảng, trạm mặc định không công khai,
-    ngưỡng ổ đĩa cảnh báo phải nhỏ hơn ngưỡng nghiêm trọng."""
+    ngưỡng ổ đĩa cảnh báo phải nhỏ hơn ngưỡng nghiêm trọng. `current` là kết quả của `lock_current`."""
     errors: dict[str, str] = {}
     for key, value in values.items():
         spec = SPECS.get(key)
@@ -102,19 +112,19 @@ async def validate(session: AsyncSession, values: dict[str, Any]) -> dict[str, s
             errors[key] = "Khóa thuộc phần dự báo, hiện chỉ xem"
         elif (message := await _check(session, spec, value)) is not None:
             errors[key] = message
-    merged = {k: values.get(k, await settings_store.get(k)) for k in ("disk_warn_pct", "disk_critical_pct")}
+    merged = {k: values.get(k, current[k]) for k in ("disk_warn_pct", "disk_critical_pct")}
     if not errors and merged["disk_warn_pct"] >= merged["disk_critical_pct"]:
         errors["disk_warn_pct"] = "Ngưỡng cảnh báo phải nhỏ hơn ngưỡng nghiêm trọng"
     return errors
 
 
-async def save(session: AsyncSession, values: dict[str, Any], user_id: int) -> dict[str, dict]:
-    """Ghi các khóa đã kiểm tra; trả thay đổi {khóa: {old, new}} (bỏ khóa không đổi giá trị)."""
+async def save(session: AsyncSession, values: dict[str, Any], user_id: int, current: dict[str, Any]) -> dict[str, dict]:
+    """Ghi các khóa đã kiểm tra; trả thay đổi {khóa: {old, new}} (bỏ khóa không đổi giá trị so với DB)."""
     changes = {}
     for key, value in values.items():
         if SPECS[key].kind == "int":
             value = int(value)  # 30.0 → 30
-        old = await settings_store.get(key)
+        old = current[key]
         if old == value:
             continue
         changes[key] = {"old": old, "new": value}

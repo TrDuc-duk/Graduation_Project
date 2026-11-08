@@ -9,6 +9,7 @@ vận hành, P7).
 
 import csv
 import io
+import math
 from datetime import datetime, timedelta
 from typing import Annotated, Literal
 
@@ -109,8 +110,8 @@ async def _hour_rows(node_id: int, start: datetime, end: datetime):
     """Từng giờ theo schema dataset.csv: `time` = nhãn giờ (hour_end) theo giờ Việt Nam, không kèm múi giờ."""
     async with get_sessionmaker()() as session:
         async for h in hourly.stream_hours(session, node_id, start, end):
-            yield [to_local(h.hour_end).strftime("%Y-%m-%dT%H:%M:%S"), h.aqi, _r(h.pm10_avg, 1), _r(h.pm25_avg, 2),
-                   _r(h.humidity_avg, 0), _r(h.temperature_avg, 1)]  # fmt: skip
+            yield [to_local(h.hour_end).strftime("%Y-%m-%dT%H:%M:%S"), h.aqi, _cut(h.pm10_avg, 1),
+                   _cut(h.pm25_avg, 2), _r(h.humidity_avg, 0), _r(h.temperature_avg, 1)]  # fmt: skip
 
 
 async def _csv(header: list[str], rows):
@@ -127,6 +128,19 @@ async def _csv(header: list[str], rows):
             buf.seek(0)
             buf.truncate()
     yield buf.getvalue()
+
+
+def _cut(value: float | None, digits: int) -> float | None:
+    """Cắt bớt (không làm tròn) PM về `digits` chữ số thập phân.
+
+    AQI cắt PM2.5 về 1 và PM10 về 0 chữ số trước khi tra bảng (src.aqi), nên cắt ở chữ số mịn hơn thì AQI tính lại
+    từ cột pm2_5/pm10 của CSV vẫn đúng bằng cột AQI; làm tròn thì không (vd 12.099 → 12.1 làm AQI 50 thành 51).
+    Cộng 1e-9 chống sai số nhị phân như src.aqi (vd 12.1 × 100 = 1209.9999…).
+    """
+    if value is None:
+        return None
+    scale = 10**digits
+    return math.floor(value * scale + 1e-9) / scale
 
 
 def _r(value: float | None, digits: int) -> float | int | None:

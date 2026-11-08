@@ -181,10 +181,11 @@ async def patch_settings(body: SettingsIn, actor: AdminOnly, request: Request) -
     """Sửa nhiều khóa một lần (chỉ admin). Một khóa sai → 422 INVALID_SETTINGS kèm lỗi từng khóa, không ghi gì."""
 
     async def work(s):
-        errors = await settings.validate(s, body.values)
+        current = await settings.lock_current(s)
+        errors = await settings.validate(s, body.values, current)
         if errors:
             raise AppError("INVALID_SETTINGS", 422, t("errors.INVALID_SETTINGS", lang_of(request)), {"fields": errors})
-        changes = await settings.save(s, body.values, actor.user.id)
+        changes = await settings.save(s, body.values, actor.user.id, current)
         if changes:
             await audit.record(s, "settings.update", user_id=actor.user.id, username=actor.user.username,
                                entity_type="app_settings", entity_id=None, changes=changes, ip=actor.ip)  # fmt: skip

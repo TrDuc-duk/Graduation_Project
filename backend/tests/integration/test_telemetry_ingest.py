@@ -280,6 +280,23 @@ async def test_wrong_or_missing_secret_is_401(client, db, active_setup):
     assert measurements(db) == []
 
 
+@pytest.mark.parametrize("secret", [{"k": "TEST_ONLY_GATEWAY_KEY"}, 12345, ["TEST_ONLY_GATEWAY_KEY"], True, ""])
+async def test_secret_of_wrong_json_type_is_401_not_500(client, db, active_setup, secret):
+    """`secret` là object/số/list/bool/rỗng → 401 như secret sai (không 500), vẫn ghi sự kiện bảo mật."""
+    for path in (URL, f"{URL}/heartbeat"):
+        body = telemetry(secret=secret) if path == URL else heartbeat(secret=secret)
+        r = await client.post(path, json=body)
+        assert r.status_code == 401 and r.json()["success"] is False
+    assert scalar(db, "SELECT count(*) FROM security_events WHERE kind = 'device_auth_failed'") == 2
+    assert measurements(db) == []
+
+
+async def test_bad_secret_types_count_toward_ip_error_limit(client, db):
+    bad = [{"x": 1}, 7, [1], None, "sai"] * 5
+    codes = [(await client.post(URL, json=telemetry(secret=s))).status_code for s in bad[:21]]
+    assert codes[:20] == [401] * 20 and codes[20] == 429
+
+
 @pytest.mark.parametrize(
     "body",
     [b"not json", b'{"gateway_id": "GW_001", "secret": "TEST_ONLY_GATEWAY_KEY", "data": {}}', b"[1]"],

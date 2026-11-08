@@ -158,24 +158,36 @@ def test_ccs811_type_migration_preserves_compressed_readings(device_rows):
     trước có ngày rơi vào chunk kết thúc sau ngưỡng → không nén → test lỗi tùy ngày chạy).
     """
     with device_rows.begin() as conn:
-        conn.execute(text(
-            "INSERT INTO measurements (node_id, gateway_id, seq, time_source, payload_hash, "
-            "measured_at, received_at, trusted_at, tvoc) VALUES "
-            "(1, 'GW_001', 0, 'received', 1, now()-interval '30 days', now(), now(), 1477)"
-        ))
-        conn.execute(text(
-            "SELECT compress_chunk(c) FROM show_chunks('measurements', older_than => interval '14 days') c"
-        ))
+        conn.execute(
+            text(
+                "INSERT INTO measurements (node_id, gateway_id, seq, time_source, payload_hash, "
+                "measured_at, received_at, trusted_at, tvoc) VALUES "
+                "(1, 'GW_001', 0, 'received', 1, now()-interval '30 days', now(), now(), 1477)"
+            )
+        )
+        conn.execute(
+            text("SELECT compress_chunk(c) FROM show_chunks('measurements', older_than => interval '14 days') c")
+        )
     cfg = alembic_config()
     command.downgrade(cfg, "0003_telemetry")
     command.upgrade(cfg, "head")
     with device_rows.connect() as conn:
         assert conn.scalar(text("SELECT tvoc FROM measurements")) == 1477
-        assert conn.scalar(text(
-            "SELECT data_type FROM information_schema.columns "
-            "WHERE table_name='measurements' AND column_name='tvoc'"
-        )) == "integer"
-        assert conn.scalar(text(
-            "SELECT count(*) FROM timescaledb_information.chunks "
-            "WHERE hypertable_name='measurements' AND is_compressed"
-        )) == 1
+        assert (
+            conn.scalar(
+                text(
+                    "SELECT data_type FROM information_schema.columns "
+                    "WHERE table_name='measurements' AND column_name='tvoc'"
+                )
+            )
+            == "integer"
+        )
+        assert (
+            conn.scalar(
+                text(
+                    "SELECT count(*) FROM timescaledb_information.chunks "
+                    "WHERE hypertable_name='measurements' AND is_compressed"
+                )
+            )
+            == 1
+        )

@@ -123,6 +123,33 @@ async def test_settings_admin_only_validated_and_effective(client, db, as_admin,
     assert error_code(await client.patch(f"{ADMIN}/settings", json=disk, headers=as_admin)) == (422, "INVALID_SETTINGS")
 
 
+async def test_concurrent_disk_threshold_patches_never_cross(client, db, as_admin):
+    """Hai lần lưu song song (một nâng ngưỡng cảnh báo, một hạ ngưỡng nghiêm trọng) được xếp hàng: lần sau kiểm tra
+    trên giá trị DB mới nhất, nên không bao giờ ra cặp cảnh báo ≥ nghiêm trọng; nhật ký ghi đúng giá trị cũ."""
+    import asyncio
+
+    for _ in range(5):
+        execute(db, "DELETE FROM app_settings")
+        settings_store.clear_cache()
+        await settings_store.get("disk_warn_pct")  # cache tiến trình còn giá trị mặc định 70/85 trong suốt lần thử
+        warn = client.patch(f"{ADMIN}/settings", json={"values": {"disk_warn_pct": 80}}, headers=as_admin)
+        crit = client.patch(f"{ADMIN}/settings", json={"values": {"disk_critical_pct": 75}}, headers=as_admin)
+        codes = sorted(r.status_code for r in await asyncio.gather(warn, crit))
+        assert codes == [200, 422]
+        values = dict(rows(db, "SELECT key, (value)::int FROM app_settings"))
+        merged = {"disk_warn_pct": 70, "disk_critical_pct": 85, **values}
+        assert merged["disk_warn_pct"] < merged["disk_critical_pct"]
+
+
+async def test_audit_old_value_comes_from_db_not_cache(client, db, as_admin):
+    await settings_store.get("gateway_offline_after_s")  # cache = 900 (mặc định)
+    execute(db, "INSERT INTO app_settings (key, value) VALUES ('gateway_offline_after_s', '1000')")  # tiến trình khác
+    r = await client.patch(f"{ADMIN}/settings", json={"values": {"gateway_offline_after_s": 1200}}, headers=as_admin)
+    assert r.status_code == 200
+    [log] = rows(db, "SELECT changes FROM audit_logs WHERE action = 'settings.update'")
+    assert log.changes["gateway_offline_after_s"] == {"old": 1000, "new": 1200}
+
+
 async def test_default_station_must_be_public(client, db, as_admin):
     node = add_node(db, 1, is_public=True)
     execute(db, "UPDATE nodes SET geom = ST_SetSRID(ST_MakePoint(105.8, 21.0), 4326) WHERE id = :id", id=node)
@@ -180,12 +207,38 @@ async def test_export_hour_csv_matches_dataset_schema(client, db, clock, as_oper
     assert r.status_code == 200 and r.headers["content-type"].startswith("text/csv")
     assert r.headers["content-disposition"].startswith('attachment; filename="ST001_hour_')
     lines = r.text.splitlines()
-    assert lines[:2] == ["time,AQI,pm10,pm2_5,Humidity,Temperature", "2026-10-15T14:00:00,52,20.0,12.35,70,30.1"]
-    assert lines[2] == "2026-10-15T15:00:00,,20.0,12.35,70,30.1"
+    assert lines[:2] == ["time,AQI,pm10,pm2_5,Humidity,Temperature", "2026-10-15T14:00:00,52,20.0,12.34,70,30.1"]
+    assert lines[2] == "2026-10-15T15:00:00,,20.0,12.34,70,30.1"  # PM cắt bớt, không làm tròn
     df = load_raw_dataset(io.StringIO(r.text))  # đọc lại bằng đúng hàm nạp dữ liệu của ML
     assert list(df.columns) == ["time", "AQI", "pm10", "pm2_5", "Humidity", "Temperature"] and len(df) == 2
     assert pd.isna(df["AQI"].iloc[1])
     assert scalar(db, "SELECT count(*) FROM audit_logs WHERE action = 'data.export'") == 1
+
+
+async def test_export_hour_csv_aqi_recomputes_from_pm_columns(client, db, clock, as_operator):
+    """AQI tính lại từ cột pm2_5/pm10 của CSV phải đúng bằng cột AQI, kể cả sát ngưỡng (12.099 → 50, 54.96 → 50)."""
+    from src.aqi import compute_aqi
+
+    from app.modules.hourly.aggregate import aqi_from_pm
+
+    add_gateway(db)
+    node = add_node(db, 1)
+    cases = [(12.099, 20.0), (35.49, 54.96), (12.1, 54.99), (55.449, 154.95), (8.0, 300.5), (150.49, 20.0)]
+    for i, (pm25, pm10) in enumerate(cases):
+        execute(
+            db,
+            "INSERT INTO node_hourly (node_id, hour_end, n_samples, n_pm25, n_pm10, n_temperature, n_humidity, n_co2, "
+            "aqi, pm25_avg, pm10_avg, is_closed) VALUES (:n, :h, 4, 4, 4, 0, 0, 0, :aqi, :p25, :p10, true)",
+            n=node, h=H + i * HOUR, aqi=aqi_from_pm(pm25, pm10), p25=pm25, p10=pm10,
+        )  # fmt: skip
+    query = {"node_id": node, "resolution": "hour", "from": iso(H - HOUR), "to": iso(H + 7 * HOUR)}
+    data = list(csv.DictReader(io.StringIO((await client.get(f"{ADMIN}/data/export.csv", params=query,
+                                                             headers=as_operator)).text)))  # fmt: skip
+    assert len(data) == len(cases)
+    for row in data:
+        assert int(compute_aqi(float(row["pm2_5"]), float(row["pm10"]))) == int(row["AQI"]), row
+    assert (data[0]["pm2_5"], data[0]["AQI"]) == ("12.09", "50")
+    assert (data[1]["pm10"], data[2]["pm10"]) == ("54.9", "54.9")
 
 
 async def test_export_raw_csv_streams_all_rows_with_flags(client, db, clock, as_operator):

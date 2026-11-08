@@ -43,7 +43,7 @@ Mọi bí mật chỉ nằm trong `docker/.env` (và `backend/.env` khi chạy b
 | `MCP_ENDPOINT` | Khi bật Xiaozhi | URL WebSocket kèm token của console Xiaozhi |
 | `API_PORT`, `FRONTEND_PORT`, `HTTPS_PORT` | Không | Đổi cổng khi cổng mặc định đã bận |
 
-Chỉ dùng cho môi trường test (không đặt ở production): `PUBLIC_RATE_LIMIT_PER_MIN`, `LOGIN_RATE_LIMIT_PER_MIN` (mặc định 120 và 10 request/phút/IP), `SCHEDULER_ENABLED=false`, `E2E_ADMIN_PASSWORD`, `ALLOW_TEST_DB_WIPE`.
+Chỉ dùng cho môi trường test (không đặt ở production): `PUBLIC_RATE_LIMIT_PER_MIN`, `LOGIN_RATE_LIMIT_PER_MIN`, `REFRESH_RATE_LIMIT_PER_MIN` (mặc định 120, 10 và 30 request/phút/IP), `SCHEDULER_ENABLED=false`, `E2E_ADMIN_PASSWORD`, `ALLOW_TEST_DB_WIPE`.
 
 ## Model dự báo
 
@@ -177,6 +177,7 @@ E2E (Playwright) chạy trên backend test riêng ở cổng 8011, không trỏ 
 # 1. Seed aqi_test (chỉ chấp nhận DB *_test) rồi chạy backend test; giá trị dưới đây chỉ dùng cho test
 cd backend && export PYTHONPATH=.:../ml/ml_xgb MODEL_DIR=../models/xgb SCHEDULER_ENABLED=false \
   GATEWAY_SECRETS=TEST_ONLY_E2E_GATEWAY_KEY PUBLIC_RATE_LIMIT_PER_MIN=100000 LOGIN_RATE_LIMIT_PER_MIN=100000 \
+  REFRESH_RATE_LIMIT_PER_MIN=100000 \
   E2E_ADMIN_PASSWORD=<mật khẩu test> JWT_SECRET=<chuỗi test ≥ 32 ký tự>   # cùng DATABASE_URL aqi_test như trên
 python -m scripts.e2e_seed && uvicorn app.main:app --host 127.0.0.1 --port 8011
 # 2. Ở terminal khác

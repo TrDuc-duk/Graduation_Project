@@ -108,6 +108,13 @@ async def test_provision_key_missing_401_wrong_403(client, db):
     assert scalar(db, "SELECT count(*) FROM gateways") == 0
 
 
+async def test_provision_key_of_wrong_json_type_is_rejected_not_500(client, db):
+    for key in ({"k": PROVISION_KEY}, 123, [PROVISION_KEY]):
+        r = await client.post(f"{API}/gateway", json={**provision_gateway(), "provision_key": key})
+        assert r.status_code == 403 and r.json()["success"] is False
+    assert scalar(db, "SELECT count(*) FROM gateways") == 0
+
+
 async def test_provision_rate_limit_10_per_minute(client, db):
     codes = [
         (await client.get(f"{API}/gateways", params={"provision_key": PROVISION_KEY})).status_code for _ in range(11)

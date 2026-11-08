@@ -36,6 +36,8 @@ class Settings(BaseSettings):
     public_rate_limit_per_min: int = 120
     # Giới hạn đăng nhập theo IP (backend_design 14.2: 10/phút); chỉ nâng cho môi trường test E2E
     login_rate_limit_per_min: int = 10
+    # Giới hạn làm mới phiên theo IP (30/phút, chống dò cookie refresh); chỉ nâng cho môi trường test E2E
+    refresh_rate_limit_per_min: int = 30
     # Thư mục model, mỗi phiên bản một thư mục con (backend_design 8.1)
     model_dir: str = "/models/xgb"
     # Gốc URL công khai, dùng tạo đường dẫn trong thông báo

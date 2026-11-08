@@ -1,6 +1,7 @@
 """Khóa advisory dạng hai số (lớp, khóa) (database_design 8.3).
 
-Lớp 1: job (khóa phiên); lớp 2: địa chỉ node `mạng × 256 + địa chỉ` (khóa transaction); lớp 3: đường ống giờ.
+Lớp 1: job (khóa phiên); lớp 2: địa chỉ node `mạng × 256 + địa chỉ` (khóa transaction); lớp 3: đường ống giờ;
+lớp 4: sửa `app_settings` (khóa transaction).
 """
 
 from collections.abc import AsyncIterator, Iterable
@@ -14,6 +15,7 @@ from app.core.db import get_engine
 JOB_CLASS = 1
 NODE_ADDRESS_CLASS = 2
 PIPELINE_CLASS = 3
+SETTINGS_CLASS = 4
 
 # Mã job (database_design 8.4)
 JOB_CODES = {
@@ -37,6 +39,12 @@ async def node_address_locks(session: AsyncSession, keys: Iterable[int]) -> None
     """Khóa các địa chỉ node đến hết transaction, theo thứ tự tăng dần để không deadlock (R10)."""
     for key in sorted(set(keys)):
         await session.execute(text("SELECT pg_advisory_xact_lock(:c, :k)"), {"c": NODE_ADDRESS_CLASS, "k": key})
+
+
+async def settings_lock(session: AsyncSession) -> None:
+    """Khóa (4, 0) đến hết transaction: mỗi lần chỉ một request sửa cấu hình, tránh hai lần lưu song song cùng
+    qua kiểm tra rồi ghi ra cặp giá trị sai (vd ngưỡng cảnh báo ổ đĩa ≥ ngưỡng nghiêm trọng)."""
+    await session.execute(text("SELECT pg_advisory_xact_lock(:c, 0)"), {"c": SETTINGS_CLASS})
 
 
 @asynccontextmanager

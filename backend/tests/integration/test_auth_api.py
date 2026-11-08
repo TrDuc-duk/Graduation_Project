@@ -216,3 +216,35 @@ async def test_login_rate_limit_is_configurable(client, admin, monkeypatch):
         assert codes == [401, 401, 429]
     finally:
         get_settings.cache_clear()
+
+
+async def test_refresh_rate_limit_per_ip(client, admin, db):
+    """Làm mới phiên quá 30 lần/phút từ một IP → 429 RATE_LIMITED trước khi chạm DB, kèm sự kiện bảo mật."""
+    codes = [(await client.post(f"{AUTH}/refresh")).status_code for _ in range(31)]
+    assert codes[:30] == [401] * 30 and codes[30] == 429
+    r = await client.post(f"{AUTH}/refresh")
+    assert r.json()["error"]["code"] == "RATE_LIMITED"
+    assert rows(db, "SELECT details->>'scope' FROM security_events WHERE kind = 'rate_limited'") == [("refresh",)] * 2
+
+
+async def test_refresh_rate_limit_is_configurable(client, admin, monkeypatch):
+    from app.core.config import get_settings
+
+    monkeypatch.setenv("REFRESH_RATE_LIMIT_PER_MIN", "2")
+    get_settings.cache_clear()
+    try:
+        codes = [(await client.post(f"{AUTH}/refresh")).status_code for _ in range(3)]
+        assert codes == [401, 401, 429]
+    finally:
+        get_settings.cache_clear()
+
+
+async def test_failed_refresh_clears_cookie(client, admin):
+    """Refresh lỗi (cookie hỏng/đã thu hồi) vẫn trả Set-Cookie xóa cookie và no-store, để trình duyệt bỏ cookie cũ."""
+    r = await client.post(f"{AUTH}/refresh", headers={"Cookie": "aqi_refresh=khong-hop-le"})
+    assert (r.status_code, r.json()["error"]["code"]) == (401, "INVALID_REFRESH")
+    cookie = r.headers["set-cookie"].lower()
+    assert cookie.startswith('aqi_refresh="";') and "max-age=0" in cookie and "path=/api/v1/auth" in cookie
+    assert r.headers["cache-control"] == "no-store"
+    wrong = await login(client, password="sai")  # đăng nhập sai: không đụng tới cookie
+    assert "set-cookie" not in wrong.headers and wrong.headers["cache-control"] == "no-store"

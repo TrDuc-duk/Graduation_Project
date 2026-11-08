@@ -41,7 +41,14 @@ async def login(body: LoginIn, request: Request, response: Response) -> TokenOut
 
 @router.post("/refresh", response_model=TokenOut)
 async def refresh(request: Request, response: Response) -> TokenOut:
-    """Xoay refresh token trong cookie và trả access token mới (khoảng ân hạn 30 giây cho refresh đồng thời)."""
+    """Xoay refresh token trong cookie và trả access token mới (khoảng ân hạn 30 giây cho refresh đồng thời).
+
+    Giới hạn theo IP trước khi chạm DB (mặc định 30/phút). Làm mới thất bại thì xóa luôn cookie hỏng.
+    """
+    ip = client_ip(request)
+    if not await ratelimit.hit(f"refresh:ip:{ip}", get_settings().refresh_rate_limit_per_min):
+        await security_events.record_now("rate_limited", "warning", source_ip=ip, scope="refresh")
+        raise AppError("RATE_LIMITED", 429, t("errors.RATE_LIMITED", lang_of(request)))
     now = timeutil.now()
     token = request.cookies.get(COOKIE_NAME)
     try:
@@ -116,12 +123,17 @@ async def change_password(body: ChangePasswordIn, actor: CurrentActor, request: 
 
 
 def _respond(result: service.Tokens | service.Failure, request: Request, response: Response, now: datetime) -> TokenOut:
-    """Thành công: đặt cookie refresh + no-store; thất bại: lỗi chuẩn (sau khi transaction đã commit)."""
+    """Thành công: đặt cookie refresh + no-store; thất bại: lỗi chuẩn (sau khi transaction đã commit).
+
+    Response lỗi là response mới do exception handler tạo, nên header đã đặt (no-store, Set-Cookie xóa cookie)
+    phải được chuyển sang qua `AppError.headers`, nếu không trình duyệt vẫn giữ cookie hỏng.
+    """
     response.headers["Cache-Control"] = "no-store"
     if isinstance(result, service.Failure):
         details = {"locked_until": timeutil.iso_local(result.locked_until)} if result.locked_until else {}
+        keep = [(k.decode(), v.decode()) for k, v in response.raw_headers if k in (b"cache-control", b"set-cookie")]
         raise AppError(result.code, _FAILURE_STATUS.get(result.code, 401), t(f"errors.{result.code}", lang_of(request)),
-                       details)  # fmt: skip
+                       details, headers=keep)  # fmt: skip
     response.set_cookie(
         COOKIE_NAME,
         result.refresh_token,

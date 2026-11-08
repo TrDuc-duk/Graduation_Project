@@ -32,9 +32,12 @@ class TokenError(Exception):
     """Access token không hợp lệ (sai chữ ký, hết hạn, thiếu claim, sai thuật toán)."""
 
 
-def matches_any(value: str | None, allowed: list[str]) -> bool:
-    """So `value` với từng giá trị cho phép bằng phép so sánh thời gian hằng (chống đoán theo thời gian)."""
-    if not value:
+def matches_any(value: object, allowed: list[str]) -> bool:
+    """So `value` với từng giá trị cho phép bằng phép so sánh thời gian hằng (chống đoán theo thời gian).
+
+    `value` đến từ JSON của thiết bị nên có thể là số/object/list: không phải chuỗi thì coi là sai, không ném lỗi.
+    """
+    if not isinstance(value, str) or not value:
         return False
     found = False
     for candidate in allowed:  # không dừng sớm để thời gian không lộ vị trí khớp

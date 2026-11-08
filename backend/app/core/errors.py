@@ -15,12 +15,20 @@ APP_ERROR_PREFIXES = ("/api/v1/public", "/api/v1/stream", "/api/v1/auth", "/api/
 class AppError(Exception):
     """Lỗi của API thường. Trả {"error": {"code", "message", "details"}}."""
 
-    def __init__(self, code: str, http_status: int, message: str, details: dict | None = None):
+    def __init__(
+        self,
+        code: str,
+        http_status: int,
+        message: str,
+        details: dict | None = None,
+        headers: list[tuple[str, str]] | None = None,
+    ):
         super().__init__(message)
         self.code = code
         self.http_status = http_status
         self.message = message
         self.details = details or {}
+        self.headers = headers or []  # header gắn thêm vào response lỗi, vd Set-Cookie xóa cookie refresh
 
 
 class DeviceError(Exception):
@@ -54,7 +62,10 @@ def register_error_handlers(app: FastAPI) -> None:
     @app.exception_handler(AppError)
     async def _app_error(_: Request, exc: AppError) -> JSONResponse:
         body = {"error": {"code": exc.code, "message": exc.message, "details": exc.details}}
-        return JSONResponse(body, status_code=exc.http_status)
+        response = JSONResponse(body, status_code=exc.http_status)
+        for name, value in exc.headers:
+            response.headers.append(name, value)
+        return response
 
     @app.exception_handler(RequestValidationError)
     async def _validation_error(request: Request, exc: RequestValidationError) -> JSONResponse:

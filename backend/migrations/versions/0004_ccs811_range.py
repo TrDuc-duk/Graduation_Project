@@ -16,11 +16,13 @@ depends_on = None
 def _alter_tvoc_type(data_type: str) -> None:
     """Đổi kiểu cột, khôi phục trạng thái nén của các chunk cũ sau khi đổi."""
     connection = op.get_bind()
-    chunks = connection.scalars(text(
-        "SELECT format('%I.%I', chunk_schema, chunk_name) "
-        "FROM timescaledb_information.chunks "
-        "WHERE hypertable_schema = 'public' AND hypertable_name = 'measurements' AND is_compressed"
-    )).all()
+    chunks = connection.scalars(
+        text(
+            "SELECT format('%I.%I', chunk_schema, chunk_name) "
+            "FROM timescaledb_information.chunks "
+            "WHERE hypertable_schema = 'public' AND hypertable_name = 'measurements' AND is_compressed"
+        )
+    ).all()
     for chunk in chunks:
         connection.execute(text("SELECT decompress_chunk(CAST(:chunk AS regclass))"), {"chunk": chunk})
     op.execute(f"ALTER TABLE measurements ALTER COLUMN tvoc TYPE {data_type}")
