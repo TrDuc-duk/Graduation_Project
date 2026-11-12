@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import type { AqiLevel } from "@/api/publicTypes";
 
 /**
@@ -5,8 +6,9 @@ import type { AqiLevel } from "@/api/publicTypes";
  * dựa vào màu). `vertical`: xếp dọc trong một thẻ; mặc định xếp ngang.
  */
 export function AqiScale({ levels, current, vertical }: { levels: AqiLevel[]; current?: AqiLevel | null; vertical?: boolean }) {
+  const { t } = useTranslation();
   return (
-    <ol className={`aqi-scale ${vertical ? "aqi-scale--vertical" : ""}`} aria-label="Thang AQI Mỹ">
+    <ol className={`aqi-scale ${vertical ? "aqi-scale--vertical" : ""}`} aria-label={t("aqi.scale")}>
       {levels.map((level) => {
         const active = current?.level === level.level;
         return (
@@ -19,7 +21,7 @@ export function AqiScale({ levels, current, vertical }: { levels: AqiLevel[]; cu
             <span className="aqi-scale__label">{level.label}</span>
             <span className="aqi-scale__range">
               {level.min}–{level.max}
-              {active && <strong> · Hiện tại</strong>}
+              {active && <strong> · {t("aqi.current")}</strong>}
             </span>
           </li>
         );

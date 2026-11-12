@@ -1,6 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Activity, Cloud, CloudFog, Droplets, MapPinned, RadioTower, Thermometer, Wind } from "lucide-react";
 import { useMemo } from "react";
+import { useTranslation } from "react-i18next";
 import { fetchOverview, publicKeys } from "@/api/public";
 import type { AqiLevel, ForecastOut, LatestOut, Series, StationDetail } from "@/api/publicTypes";
 import { AqiAlert } from "@/components/aqi/AqiAlert";
@@ -25,6 +26,7 @@ import { WeatherCard } from "@/components/weather/WeatherCard";
 import { isNotFound, useForecast, useScale, useSeries, useStation, useStations, useWeather } from "@/hooks/usePublicData";
 import { useLive } from "@/hooks/usePublicLive";
 import { useStationParam } from "@/hooks/useStationParam";
+import i18n from "@/i18n";
 import { getStationAqi, isOffline, levelByKey, levelByValue } from "@/lib/aqi";
 import { formatAge, formatDateTime } from "@/lib/format";
 
@@ -37,6 +39,7 @@ const HOUR_SERIES = { metrics: ["aqi", "pm25", "pm10", "temperature", "humidity"
  * nối dự báo. Không có trạm trên URL → trạm mặc định của hệ thống hoặc trạm đầu danh sách.
  */
 export function OverviewPage() {
+  const { t } = useTranslation();
   const live = useLive();
   const client = useQueryClient();
   const { code: param, invalid, legacyNode, select } = useStationParam();
@@ -60,7 +63,7 @@ export function OverviewPage() {
     <RefreshControl lastSuccessAt={updatedAt} loading={station.isFetching} onRefresh={refresh} status={live.status} />
   );
   const header = (subtitle?: string) => (
-    <PageHeader eyebrow="Tổng quan" title="Chất lượng không khí" subtitle={subtitle} actions={refreshControl} />
+    <PageHeader eyebrow={t("overview.eyebrow")} title={t("overview.title")} subtitle={subtitle} actions={refreshControl} />
   );
   const picker = list.length > 0 && (
     <div className="station-bar">
@@ -90,8 +93,8 @@ export function OverviewPage() {
     return (
       <>
         {header()}
-        <EmptyState icon={RadioTower} title="Chưa có trạm hoạt động">
-          Trạm xuất hiện khi được duyệt và có tọa độ. Trang sẽ tự cập nhật.
+        <EmptyState icon={RadioTower} title={t("common.noStations")}>
+          {t("overview.noStationsBody")}
         </EmptyState>
       </>
     );
@@ -99,19 +102,17 @@ export function OverviewPage() {
   if (!code || (station.isError && isNotFound(station.error))) {
     // Không tự nhảy sang trạm khác: người dùng chọn rõ trạm muốn xem
     const title = legacyNode
-      ? "Liên kết cũ không còn dùng được"
+      ? t("overview.legacyTitle")
       : param
-        ? `Không tìm thấy trạm ${param}`
+        ? t("overview.notFoundTitle", { code: param })
         : invalid
-          ? "Mã trạm không hợp lệ"
-          : "Chọn một trạm";
+          ? t("overview.invalidTitle")
+          : t("overview.chooseTitle");
     return (
       <>
         {header()}
         <EmptyState icon={MapPinned} title={title} action={<StationPicker stations={list} value={null} onChange={select} />}>
-          {legacyNode
-            ? "Liên kết này dùng mã nội bộ của thiết bị. Hãy chọn trạm theo tên hoặc mã trạm (vd ST001)."
-            : "Trạm không tồn tại hoặc không còn được công khai. Hãy chọn một trạm trong danh sách."}
+          {legacyNode ? t("overview.legacyBody") : t("overview.notFoundBody")}
         </EmptyState>
       </>
     );
@@ -121,7 +122,7 @@ export function OverviewPage() {
       <>
         {header()}
         {picker}
-        <ErrorState message={station.error?.message ?? "Không tải được dữ liệu trạm"} onRetry={() => void station.refetch()} />
+        <ErrorState message={station.error?.message ?? t("overview.stationLoadFailed")} onRetry={() => void station.refetch()} />
       </>
     );
   }
@@ -134,13 +135,13 @@ export function OverviewPage() {
       <section className="ov-hero" style={{ "--lvl-soft": level?.soft ?? "var(--surface-muted)" } as React.CSSProperties}>
         <div className="ov-hero__text">
           <p className="ov-hero__crumbs">
-            Trạm quan trắc / {st.district ?? "—"} / <strong>{st.id}</strong>
-            {st.is_simulated && <span className="tag tag--sim">Mô phỏng</span>}
+            {t("overview.crumbs")} / {st.district ?? "—"} / <strong>{st.id}</strong>
+            {st.is_simulated && <span className="tag tag--sim">{t("common.simulated")}</span>}
           </p>
-          <h1>Chất lượng không khí tại {st.name}</h1>
+          <h1>{t("overview.heading", { name: st.name })}</h1>
           <p className="ov-hero__sub">
-            {aqi.source === "instant" ? "AQI tức thời theo số đo mới nhất · đang chờ AQI giờ" : "AQI Mỹ theo giờ là chỉ số chính"}
-            {st.latest && ` · số đo mới nhất ${formatDateTime(st.latest.measured_at)}`}
+            {aqi.source === "instant" ? t("overview.subInstant") : t("overview.subHourly")}
+            {st.latest && t("overview.subLatest", { time: formatDateTime(st.latest.measured_at) })}
           </p>
           <div className="ov-hero__actions">{refreshControl}</div>
         </div>
@@ -171,7 +172,7 @@ export function OverviewPage() {
         </Reveal>
       )}
       {forecast.isError && (
-        <StatusBanner tone="warning" title="Không tải được dự báo">
+        <StatusBanner tone="warning" title={t("overview.forecastFailed")}>
           {forecast.error.message}
         </StatusBanner>
       )}
@@ -182,8 +183,8 @@ export function OverviewPage() {
         <HealthAdvice level={level} stale={isOffline(st)} source={aqi.source} />
         {levels && (
           <section className="card" aria-labelledby="scale-title">
-            <h2 id="scale-title" className="card__title">Thang AQI Mỹ</h2>
-            <p className="card__sub">6 mức của US EPA</p>
+            <h2 id="scale-title" className="card__title">{t("aqi.scale")}</h2>
+            <p className="card__sub">{t("aqi.scaleSub")}</p>
             <AqiScale levels={levels} current={level} vertical />
           </section>
         )}
@@ -202,30 +203,28 @@ export function OverviewPage() {
 
 /** Dải trạng thái: mất kết nối máy chủ, trạm mất kết nối (số liệu cũ), chưa có số đo, trạm mô phỏng. */
 function Banners({ station, offline, lastSuccessAt }: { station: StationDetail; offline: boolean; lastSuccessAt: Date | null }) {
+  const { t } = useTranslation();
   const { freshness, latest } = station;
   return (
     <>
       {offline && (
-        <StatusBanner tone="offline" title="Mất kết nối tới máy chủ">
-          Đang hiển thị dữ liệu tải lúc {lastSuccessAt ? formatDateTime(lastSuccessAt) : "—"}; tự thử lại.
+        <StatusBanner tone="offline" title={t("common.serverOffline")}>
+          {t("common.serverOfflineBody", { time: lastSuccessAt ? formatDateTime(lastSuccessAt) : "—" })}
         </StatusBanner>
       )}
       {isOffline(station) && latest && (
-        <StatusBanner tone="warning" title="Trạm mất kết nối">
-          Cập nhật lần cuối {formatDateTime(freshness.last_received_at ?? latest.measured_at)} ({formatAge(freshness.age_s)}).
-          Các giá trị bên dưới là số đo cuối cùng.
+        <StatusBanner tone="warning" title={t("overview.stationOffline")}>
+          {t("overview.stationOfflineBody", { time: formatDateTime(freshness.last_received_at ?? latest.measured_at), age: formatAge(freshness.age_s) })}
         </StatusBanner>
       )}
       {!latest && (
-        <StatusBanner tone="info" title="Chưa có số đo">
-          {station.is_simulated
-            ? "Trạm mô phỏng chỉ có dữ liệu theo giờ (nạp từ bộ dữ liệu), không có số đo tức thời."
-            : "Trạm chưa có số đo tin cậy nào."}
+        <StatusBanner tone="info" title={t("overview.noReadings")}>
+          {station.is_simulated ? t("overview.noReadingsSim") : t("overview.noReadingsReal")}
         </StatusBanner>
       )}
       {station.is_simulated && (
-        <StatusBanner tone="info" title="Trạm mô phỏng">
-          Dữ liệu của trạm này được nạp từ bộ dữ liệu mẫu để thử dự báo, không phải số đo thật.
+        <StatusBanner tone="info" title={t("overview.simTitle")}>
+          {t("overview.simBody")}
         </StatusBanner>
       )}
     </>
@@ -234,19 +233,20 @@ function Banners({ station, offline, lastSuccessAt }: { station: StationDetail; 
 
 /** Các thẻ thông số của số đo tin cậy mới nhất; "—" là cảm biến không có số đo hợp lệ. */
 function Metrics({ latest, units }: { latest: LatestOut | null; units: Record<string, string> }) {
+  const { t } = useTranslation();
   return (
     <section className="card" aria-labelledby="metrics-title">
-      <h2 id="metrics-title" className="card__title">Các thông số đo</h2>
-      <p className="card__sub">Số đo mới nhất · "—" là cảm biến không có số đo hợp lệ</p>
+      <h2 id="metrics-title" className="card__title">{t("metrics.title")}</h2>
+      <p className="card__sub">{t("metrics.sub")}</p>
       <div className="metrics">
-        <MetricCard label="PM2.5" value={latest?.pm25} unit={units.pm25} icon={CloudFog} hint="Hạt mịn (≤ 2,5 µm)" />
-        <MetricCard label="PM10" value={latest?.pm10} unit={units.pm10} icon={Cloud} hint="Hạt lớn (≤ 10 µm)" />
-        <MetricCard label="Nhiệt độ" value={latest?.temperature} unit={units.temperature} icon={Thermometer} hint="Không khí" />
-        <MetricCard label="Độ ẩm" value={latest?.humidity} unit={units.humidity} icon={Droplets} hint="Độ ẩm tương đối" />
+        <MetricCard label="PM2.5" value={latest?.pm25} unit={units.pm25} icon={CloudFog} hint={t("metrics.pm25Hint")} />
+        <MetricCard label="PM10" value={latest?.pm10} unit={units.pm10} icon={Cloud} hint={t("metrics.pm10Hint")} />
+        <MetricCard label={t("common.temperature")} value={latest?.temperature} unit={units.temperature} icon={Thermometer} hint={t("metrics.tempHint")} />
+        <MetricCard label={t("common.humidity")} value={latest?.humidity} unit={units.humidity} icon={Droplets} hint={t("metrics.humidityHint")} />
       </div>
       <div className="metrics metrics--minor">
-        <MetricCard minor label="eCO₂" value={latest?.co2} unit={units.co2} digits={0} icon={Wind} hint="CO₂ tương đương" />
-        <MetricCard minor label="TVOC" value={latest?.tvoc} unit={units.tvoc} digits={0} icon={Activity} hint="Hợp chất hữu cơ bay hơi" />
+        <MetricCard minor label="eCO₂" value={latest?.co2} unit={units.co2} digits={0} icon={Wind} hint={t("metrics.co2Hint")} />
+        <MetricCard minor label="TVOC" value={latest?.tvoc} unit={units.tvoc} digits={0} icon={Activity} hint={t("metrics.tvocHint")} />
       </div>
     </section>
   );
@@ -254,31 +254,32 @@ function Metrics({ latest, units }: { latest: LatestOut | null; units: Record<st
 
 /** Thông tin trạm: trạng thái kết nối, lần nhận gần nhất, môi trường đặt trạm. */
 function StationInfo({ station }: { station: StationDetail }) {
+  const { t } = useTranslation();
   const { freshness } = station;
   return (
-    <section className="card device" aria-label="Thông tin trạm">
-      <h2 className="card__title">Trạm</h2>
+    <section className="card device" aria-label={t("overview.infoLabel")}>
+      <h2 className="card__title">{t("overview.infoTitle")}</h2>
       <dl className="device__list">
         <div>
-          <dt>Kết nối</dt>
+          <dt>{t("overview.connection")}</dt>
           {station.is_simulated ? (
-            <dd>Trạm mô phỏng (không có thiết bị)</dd>
+            <dd>{t("overview.simNoDevice")}</dd>
           ) : (
             <dd className={station.online ? "text-ok" : "text-warn"}>
               <span className={`dot ${station.online ? "dot--ok" : "dot--warn"}`} aria-hidden="true" />
-              {station.online ? "Đang nhận dữ liệu" : "Mất kết nối"}
+              {station.online ? t("overview.receiving") : t("common.offline")}
             </dd>
           )}
         </div>
         <div>
-          <dt>Nhận gần nhất</dt>
+          <dt>{t("overview.lastReceived")}</dt>
           <dd>
             {formatDateTime(freshness.last_received_at)}
             <small>{formatAge(freshness.age_s)}</small>
           </dd>
         </div>
         <div>
-          <dt>Khu vực</dt>
+          <dt>{t("overview.district")}</dt>
           <dd>{station.district ?? "—"}</dd>
         </div>
       </dl>
@@ -298,30 +299,32 @@ function DayCharts({
   levels: AqiLevel[] | undefined;
   station: StationDetail;
 }) {
-  const charts = useMemo(() => (series ? buildCharts(series, forecast, levels) : null), [series, forecast, levels]);
+  const { t, i18n: { language } } = useTranslation();
+  // `language` trong deps: tên chuỗi biểu đồ theo ngôn ngữ, đổi ngôn ngữ thì dựng lại
+  const charts = useMemo(() => (series ? buildCharts(series, forecast, levels) : null), [series, forecast, levels, language]);
   if (!charts) return null;
-  const empty = "Chưa có dữ liệu giờ trong 24 giờ qua";
+  const empty = t("overview.chartsEmpty");
   return (
     <section className="section" aria-labelledby="charts-title">
       <header className="section__head">
-        <h2 id="charts-title">24 giờ qua và dự báo</h2>
+        <h2 id="charts-title">{t("overview.chartsTitle")}</h2>
         <p className="section__sub">
-          Mỗi điểm là trung bình một giờ (nhãn là giờ kết thúc); giờ thiếu dữ liệu để trống.
-          {charts.hasForecast && ` Dự báo nét đứt, tới +${CHART_FORECAST_HOURS} giờ.`}
+          {t("overview.chartsSub")}
+          {charts.hasForecast && t("overview.chartsSubForecast", { hours: CHART_FORECAST_HOURS })}
         </p>
       </header>
       <div className="charts">
         <article className="panel panel--wide">
-          <h3 className="panel__title">AQI giờ {charts.hasForecast && "và dự báo"}</h3>
-          <SeriesChart title={`AQI giờ tại ${station.name}`} series={charts.aqi} emptyText={empty} />
+          <h3 className="panel__title">{charts.hasForecast ? t("overview.aqiChartForecast") : t("overview.aqiChart")}</h3>
+          <SeriesChart title={t("overview.aqiChartTitle", { name: station.name })} series={charts.aqi} emptyText={empty} />
         </article>
         <article className="panel">
-          <h3 className="panel__title">Bụi mịn PM2.5 / PM10</h3>
-          <SeriesChart title="Bụi mịn" series={charts.pm} emptyText={empty} />
+          <h3 className="panel__title">{t("overview.dustChart")}</h3>
+          <SeriesChart title={t("overview.dustTitle")} series={charts.pm} emptyText={empty} />
         </article>
         <article className="panel">
-          <h3 className="panel__title">Nhiệt độ và độ ẩm</h3>
-          <SeriesChart title="Nhiệt độ và độ ẩm" series={charts.climate} emptyText={empty} />
+          <h3 className="panel__title">{t("overview.climateChart")}</h3>
+          <SeriesChart title={t("overview.climateChart")} series={charts.climate} emptyText={empty} />
         </article>
       </div>
     </section>
@@ -338,7 +341,7 @@ const pts = (s: Series, key: "aqi" | "pm25" | "pm10" | "temperature" | "humidity
 export function buildCharts(s: Series, forecast: ForecastOut | undefined, levels: AqiLevel[] | undefined) {
   const history = pts(s, "aqi");
   const colorOf = (v: number) => levelByValue(levels, v)?.color;
-  const aqi: ChartSeries[] = [{ name: "AQI giờ", unit: "", color: "#64748B", axis: 0, digits: 0, points: history, colorOf }];
+  const aqi: ChartSeries[] = [{ name: i18n.t("overview.seriesAqi"), unit: "", color: "#64748B", axis: 0, digits: 0, points: history, colorOf }];
   const f = forecast?.forecast;
   const items = (f?.items ?? []).filter((i) => i.horizon_h <= CHART_FORECAST_HOURS);
   if (f && items.length) {
@@ -351,11 +354,11 @@ export function buildCharts(s: Series, forecast: ForecastOut | undefined, levels
     const low = items.filter((i) => i.confidence === "low");
     const toPts = (list: typeof items): [number, number | null][] => list.map((i) => [Date.parse(i.target_time), i.aqi]);
     if (reliable.length) {
-      aqi.push({ name: "Dự báo", unit: "", color: "#2563EB", axis: 0, digits: 0, points: [...head, ...toPts(reliable)], colorOf, dashed: true, noteOf, summary: false });
+      aqi.push({ name: i18n.t("overview.seriesForecast"), unit: "", color: "#2563EB", axis: 0, digits: 0, points: [...head, ...toPts(reliable)], colorOf, dashed: true, noteOf, summary: false });
     }
     if (low.length) {
       const join = reliable.length ? toPts(reliable).slice(-1) : head;
-      aqi.push({ name: "Xu hướng (độ tin cậy thấp)", unit: "", color: "#2563EB", axis: 0, digits: 0, points: [...join, ...toPts(low)], dashed: true, faded: true, noteOf, summary: false });
+      aqi.push({ name: i18n.t("overview.seriesTrend"), unit: "", color: "#2563EB", axis: 0, digits: 0, points: [...join, ...toPts(low)], dashed: true, faded: true, noteOf, summary: false });
     }
   }
   return {
@@ -366,8 +369,8 @@ export function buildCharts(s: Series, forecast: ForecastOut | undefined, levels
       { name: "PM10", unit: s.units.pm10 ?? "µg/m³", color: "#0E7490", axis: 0 as const, digits: 1, points: pts(s, "pm10") },
     ],
     climate: [
-      { name: "Nhiệt độ", unit: s.units.temperature ?? "°C", color: "#DC2626", axis: 0 as const, digits: 1, points: pts(s, "temperature") },
-      { name: "Độ ẩm", unit: s.units.humidity ?? "%", color: "#0369A1", axis: 1 as const, digits: 1, points: pts(s, "humidity") },
+      { name: i18n.t("common.temperature"), unit: s.units.temperature ?? "°C", color: "#DC2626", axis: 0 as const, digits: 1, points: pts(s, "temperature") },
+      { name: i18n.t("common.humidity"), unit: s.units.humidity ?? "%", color: "#0369A1", axis: 1 as const, digits: 1, points: pts(s, "humidity") },
     ],
   };
 }
@@ -375,7 +378,7 @@ export function buildCharts(s: Series, forecast: ForecastOut | undefined, levels
 /** Khung xương khi đang tải lần đầu, giữ chỗ để bố cục không nhảy. */
 function LoadingSkeleton() {
   return (
-    <div className="overview" aria-busy="true" aria-label="Đang tải dữ liệu">
+    <div className="overview" aria-busy="true" aria-label={i18n.t("common.loading")}>
       <div className="ov-grid">
         <div className="skeleton skeleton--hero" />
         <div className="skeleton skeleton--hero" />

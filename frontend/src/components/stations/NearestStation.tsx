@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { LocateFixed } from "lucide-react";
 import { useState } from "react";
 import { fetchNearest } from "@/api/public";
@@ -24,9 +25,10 @@ export function NearestStation({ onSelect, state, setState }: {
   state: NearestState;
   setState: (s: NearestState) => void;
 }) {
+  const { t } = useTranslation();
   const locate = () => {
     if (!("geolocation" in navigator)) {
-      setState({ kind: "error", text: "Trình duyệt không hỗ trợ định vị; đang hiển thị trạm mặc định." });
+      setState({ kind: "error", text: t("nearest.unsupported") });
       return;
     }
     setState({ kind: "busy" });
@@ -35,22 +37,20 @@ export function NearestStation({ onSelect, state, setState }: {
         try {
           const [near] = (await fetchNearest(coords.latitude, coords.longitude)).items;
           if (!near) {
-            setState({ kind: "error", text: "Chưa có trạm công khai nào để so khoảng cách." });
+            setState({ kind: "error", text: t("nearest.noStations") });
             return;
           }
           onSelect(near.id);
-          setState({ kind: "done", text: `Trạm gần bạn nhất: ${near.name} (${near.id}), cách khoảng ${formatDistance(near.distance_m)}.` });
+          setState({ kind: "done", text: t("nearest.found", { name: near.name, code: near.id, distance: formatDistance(near.distance_m) }) });
         } catch {
-          setState({ kind: "error", text: "Không tìm được trạm gần bạn lúc này; đang hiển thị trạm đã chọn." });
+          setState({ kind: "error", text: t("nearest.failed") });
         }
       },
       (err) => {
         const denied = err.code === err.PERMISSION_DENIED;
         setState({
           kind: "error",
-          text: denied
-            ? "Bạn chưa cho phép truy cập vị trí; đang hiển thị trạm mặc định."
-            : "Không lấy được vị trí; đang hiển thị trạm đã chọn.",
+          text: denied ? t("nearest.denied") : t("nearest.unavailable"),
         });
       },
       { enableHighAccuracy: false, timeout: 10_000, maximumAge: 5 * 60_000 },
@@ -61,7 +61,7 @@ export function NearestStation({ onSelect, state, setState }: {
     <div className="nearest">
       <button type="button" className="btn btn--ghost" onClick={locate} disabled={state.kind === "busy"}>
         <LocateFixed size={18} aria-hidden="true" />
-        {state.kind === "busy" ? "Đang tìm trạm gần bạn…" : "Dùng vị trí của tôi"}
+        {state.kind === "busy" ? t("nearest.busy") : t("nearest.button")}
       </button>
       <p className={`nearest__msg ${state.kind === "error" ? "nearest__msg--warn" : ""}`} role="status" aria-live="polite">
         {state.kind === "done" || state.kind === "error" ? state.text : ""}

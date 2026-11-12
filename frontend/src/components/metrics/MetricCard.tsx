@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import type { LucideIcon } from "lucide-react";
 import { EMPTY, formatNumber } from "@/lib/format";
 
@@ -13,6 +14,7 @@ interface Props {
 
 /** Ô một thông số: tên, giá trị kèm đơn vị. Giá trị null hiển thị "—" và không kèm đơn vị. */
 export function MetricCard({ label, value, unit, digits = 1, icon: Icon, hint, minor }: Props) {
+  const { t } = useTranslation();
   const text = formatNumber(value, digits);
   const missing = text === EMPTY;
   return (
@@ -21,11 +23,11 @@ export function MetricCard({ label, value, unit, digits = 1, icon: Icon, hint, m
         <Icon size={18} aria-hidden="true" className="metric__icon" />
         <h3 className="metric__label">{label}</h3>
       </header>
-      <p className="metric__value" aria-label={missing ? `${label}: không có dữ liệu` : `${label}: ${text} ${unit}`}>
+      <p className="metric__value" aria-label={missing ? t("metrics.noData", { label }) : `${label}: ${text} ${unit}`}>
         <span>{text}</span>
         {!missing && <span className="metric__unit">{unit}</span>}
       </p>
-      <p className="metric__hint">{hint ?? (missing ? "Không có số đo hợp lệ" : "\u00a0")}</p>
+      <p className="metric__hint">{hint ?? (missing ? t("metrics.invalid") : "\u00a0")}</p>
     </article>
   );
 }

@@ -1,5 +1,6 @@
 // Thiết lập chung cho Vitest: matcher của jest-dom, dọn DOM sau mỗi test, API trình duyệt jsdom không có.
 import "@testing-library/jest-dom/vitest";
+import "@/i18n"; // giao diện công khai mặc định tiếng Việt trong test
 import { cleanup } from "@testing-library/react";
 import { afterEach } from "vitest";
 

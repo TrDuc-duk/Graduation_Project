@@ -1,5 +1,7 @@
-// API công khai /public/* (backend_design 11.3–11.5, 11.11). Query key luôn gồm ngôn ngữ vì nhãn do backend dịch.
-import { LANG, request } from "./client";
+// API công khai /public/* (backend_design 11.3–11.5, 11.11). Query key luôn gồm ngôn ngữ vì nhãn do backend dịch:
+// đổi ngôn ngữ là đổi khóa, TanStack Query tự tải lại bằng ngôn ngữ mới.
+import { currentLang } from "@/i18n";
+import { request } from "./client";
 import type {
   AqiScale,
   ForecastOut,
@@ -17,9 +19,11 @@ import type {
   Weather,
 } from "./publicTypes";
 
-/** Khóa cache của TanStack Query; `["public", LANG]` đứng đầu để làm mới cả nhóm khi kết nối lại SSE. */
+/** Khóa cache của TanStack Query; `["public", ngôn ngữ]` đứng đầu để làm mới cả nhóm khi kết nối lại SSE. */
 export const publicKeys = {
-  all: ["public", LANG] as const,
+  get all() {
+    return ["public", currentLang()] as const;
+  },
   scale: () => [...publicKeys.all, "aqi-scale"] as const,
   overview: () => [...publicKeys.all, "overview"] as const,
   stations: () => [...publicKeys.all, "stations"] as const,

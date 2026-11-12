@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { useState } from "react";
 import type { AqiLevel, RankingItem, RankingMetric } from "@/api/publicTypes";
 import { useRanking } from "@/hooks/usePublicData";
@@ -18,6 +19,7 @@ export function RankingCard({ current, levels, onSelect }: {
   levels: AqiLevel[] | undefined;
   onSelect: (code: string) => void;
 }) {
+  const { t } = useTranslation();
   const [metric, setMetric] = useState<RankingMetric>("aqi");
   const q = useRanking(metric);
   const items = q.data?.items ?? [];
@@ -25,10 +27,10 @@ export function RankingCard({ current, levels, onSelect }: {
     <section className="card ranking" aria-labelledby="ranking-title">
       <div className="ranking__head">
         <div>
-          <h2 id="ranking-title" className="card__title">Xếp hạng trạm</h2>
-          <p className="card__sub">Theo giờ đã đóng gần nhất · trạm mất kết nối xếp cuối</p>
+          <h2 id="ranking-title" className="card__title">{t("ranking.title")}</h2>
+          <p className="card__sub">{t("ranking.sub")}</p>
         </div>
-        <div className="segmented" role="group" aria-label="Xếp theo">
+        <div className="segmented" role="group" aria-label={t("ranking.sortBy")}>
           {METRICS.map((m) => (
             <button key={m.key} type="button" aria-pressed={metric === m.key} onClick={() => setMetric(m.key)}>
               {m.label}
@@ -36,9 +38,9 @@ export function RankingCard({ current, levels, onSelect }: {
           ))}
         </div>
       </div>
-      {q.isPending && <p className="card__sub">Đang tải xếp hạng…</p>}
-      {q.isError && <p className="card__sub">Không tải được xếp hạng: {q.error.message}</p>}
-      {q.data && items.length === 0 && <p className="card__sub">Chưa có trạm công khai.</p>}
+      {q.isPending && <p className="card__sub">{t("ranking.loading")}</p>}
+      {q.isError && <p className="card__sub">{t("ranking.failed", { message: q.error.message })}</p>}
+      {q.data && items.length === 0 && <p className="card__sub">{t("ranking.empty")}</p>}
       {items.length > 0 && (
         <ol className="ranking__list">
           {items.map((item) => (
@@ -59,10 +61,11 @@ function RankingRow({ item, metric, level, active, onSelect }: {
   active: boolean;
   onSelect: (code: string) => void;
 }) {
+  const { t } = useTranslation();
   const value = metric === "aqi" ? formatNumber(item.aqi, 0) : formatNumber(item.pm25, 1);
   // Trạm mô phỏng không có thiết bị nên không ghi "Mất kết nối" (giống thẻ Trạm ở Tổng quan)
   const offline = !item.online && !item.is_simulated;
-  const status = offline ? "Mất kết nối" : item.hour_end ? `Giờ ${formatDateTime(item.hour_end)}` : "Chưa có số liệu giờ";
+  const status = offline ? t("common.offline") : item.hour_end ? t("ranking.hour", { time: formatDateTime(item.hour_end) }) : t("ranking.noHour");
   return (
     <button type="button" className="ranking__row" aria-current={active ? "true" : undefined} onClick={() => onSelect(item.id)}>
       <span className="ranking__rank">{item.rank}</span>
@@ -71,7 +74,7 @@ function RankingRow({ item, metric, level, active, onSelect }: {
         <small>
           {item.id}
           {item.district ? ` · ${item.district}` : ""}
-          {item.is_simulated ? " · Mô phỏng" : ""} · {status}
+          {item.is_simulated ? ` · ${t("common.simulated")}` : ""} · {status}
         </small>
       </span>
       <span className="ranking__value">

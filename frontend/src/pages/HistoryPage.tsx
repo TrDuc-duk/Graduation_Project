@@ -1,6 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { MapPinned, RadioTower } from "lucide-react";
 import { useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { useSearchParams } from "react-router";
 import { ApiError } from "@/api/client";
 import { publicKeys } from "@/api/public";
@@ -17,46 +18,39 @@ import { Reveal } from "@/components/motion/Reveal";
 import { isNotFound, useProfile, useScale, useSeries, useStations } from "@/hooks/usePublicData";
 import { useLive } from "@/hooks/usePublicLive";
 import { useStationParam } from "@/hooks/useStationParam";
+import i18n from "@/i18n";
 import { levelByValue } from "@/lib/aqi";
 import { EMPTY, formatDateTime, formatNumber } from "@/lib/format";
 
 interface RangeOption {
   key: string;
-  label: string;
+  label: () => string; // theo ngôn ngữ đang chọn
   hours: number;
   resolutions: Resolution[]; // độ phân giải hợp lệ (giới hạn của backend: thô 2 ngày, 5 phút 7 ngày, giờ 90 ngày)
 }
 
 export const RANGES: RangeOption[] = [
-  { key: "1h", label: "1 giờ", hours: 1, resolutions: ["raw", "5min"] },
-  { key: "6h", label: "6 giờ", hours: 6, resolutions: ["raw", "5min"] },
-  { key: "24h", label: "24 giờ", hours: 24, resolutions: ["5min", "raw", "hour"] },
-  { key: "7d", label: "7 ngày", hours: 168, resolutions: ["hour", "5min"] },
-  { key: "30d", label: "30 ngày", hours: 720, resolutions: ["hour", "day"] },
+  { key: "1h", label: () => i18n.t("common.hours", { count: 1 }), hours: 1, resolutions: ["raw", "5min"] },
+  { key: "6h", label: () => i18n.t("common.hours", { count: 6 }), hours: 6, resolutions: ["raw", "5min"] },
+  { key: "24h", label: () => i18n.t("common.hours", { count: 24 }), hours: 24, resolutions: ["5min", "raw", "hour"] },
+  { key: "7d", label: () => i18n.t("common.days", { count: 7 }), hours: 168, resolutions: ["hour", "5min"] },
+  { key: "30d", label: () => i18n.t("common.days", { count: 30 }), hours: 720, resolutions: ["hour", "day"] },
 ];
 const DEFAULT_RANGE = "24h";
 const ALL_RESOLUTIONS: Resolution[] = ["raw", "5min", "hour", "day"];
 
-export const RESOLUTION_LABEL: Record<Resolution, string> = { raw: "Số đo thô", "5min": "5 phút", hour: "Theo giờ", day: "Theo ngày" };
+/** Tên độ phân giải ("Theo giờ"). */
+export const resolutionLabel = (r: Resolution) => i18n.t(`history.res.${r}`);
 
 /** Nhãn AQI đúng với độ phân giải: thô là AQI tức thời, không ghi chung "AQI giờ" cho mọi loại. */
-export const AQI_LABEL: Record<Resolution, string> = {
-  raw: "AQI tức thời",
-  "5min": "AQI 5 phút",
-  hour: "AQI giờ",
-  day: "AQI ngày",
-};
+export const aqiLabel = (r: Resolution) => i18n.t(`history.aqiLabel.${r}`);
 
-const NOTE: Record<Resolution, string> = {
-  raw: "Mỗi điểm là một số đo thô tin cậy; AQI là AQI tức thời của từng mẫu.",
-  "5min": "Mỗi điểm là trung bình 5 phút (nhãn là cuối khung); AQI tính từ PM trung bình của khung.",
-  hour: "Mỗi điểm là trung bình một giờ (nhãn là giờ kết thúc); AQI giờ do backend tính từ PM trung bình giờ.",
-  day: "Mỗi điểm là trung bình một ngày theo giờ Việt Nam.",
-};
+/** Ghi chú cách tính mỗi điểm theo độ phân giải. */
+const noteOf = (r: Resolution) => i18n.t(`history.note.${r}`);
 
 interface Metric {
   key: SeriesMetric;
-  label: string;
+  label: string; // tên kỹ thuật (PM2.5, TVOC); nhiệt độ/độ ẩm dịch qua metricLabel
   color: string;
   digits: number;
 }
@@ -65,12 +59,15 @@ const METRICS: Metric[] = [
   { key: "aqi", label: "AQI", color: "#64748B", digits: 0 },
   { key: "pm25", label: "PM2.5", color: "#1D4ED8", digits: 1 },
   { key: "pm10", label: "PM10", color: "#0E7490", digits: 1 },
-  { key: "temperature", label: "Nhiệt độ", color: "#DC2626", digits: 1 },
-  { key: "humidity", label: "Độ ẩm", color: "#0369A1", digits: 1 },
+  { key: "temperature", label: "common.temperature", color: "#DC2626", digits: 1 },
+  { key: "humidity", label: "common.humidity", color: "#0369A1", digits: 1 },
   { key: "co2", label: "eCO₂", color: "#7C3AED", digits: 0 },
   { key: "tvoc", label: "TVOC", color: "#C2410C", digits: 0 },
 ];
 const DEFAULT_HIDDEN = new Set<SeriesMetric>(["co2", "tvoc"]);
+
+/** Tên thông số theo ngôn ngữ (khóa i18n cho nhiệt độ/độ ẩm, còn lại giữ ký hiệu). */
+const metricLabel = (m: Metric) => (m.label.startsWith("common.") ? i18n.t(m.label) : m.label);
 
 /** Thời điểm hiện tại làm tròn xuống 5 phút (khóa cache ổn định trong 5 phút). */
 function nowFloor5(): Date {
@@ -95,6 +92,7 @@ export function stats(values: (number | null)[]): { avg: number; min: number; ma
  * thống kê; biểu đồ AQI, bụi mịn, khí, nhiệt độ – độ ẩm có kéo chọn đoạn. Khoảng quá dài → gợi ý chọn lại.
  */
 export function HistoryPage() {
+  const { t } = useTranslation();
   const live = useLive();
   const client = useQueryClient();
   const { code: param, select } = useStationParam();
@@ -146,9 +144,9 @@ export function HistoryPage() {
 
   const header = (
     <PageHeader
-      eyebrow="Lịch sử"
-      title="Lịch sử chất lượng không khí"
-      subtitle={code ? `${list.find((s) => s.id === code)?.name ?? "Trạm"} (${code})` : "Dữ liệu đã lưu của các trạm"}
+      eyebrow={t("history.eyebrow")}
+      title={t("history.title")}
+      subtitle={code ? `${list.find((s) => s.id === code)?.name ?? t("common.station")} (${code})` : t("history.subtitleNone")}
       actions={
         <RefreshControl
           lastSuccessAt={series.dataUpdatedAt ? new Date(series.dataUpdatedAt) : null}
@@ -172,7 +170,7 @@ export function HistoryPage() {
     return (
       <>
         {header}
-        <div className="skeleton skeleton--chart" aria-busy="true" aria-label="Đang tải dữ liệu" />
+        <div className="skeleton skeleton--chart" aria-busy="true" aria-label={t("common.loading")} />
       </>
     );
   }
@@ -180,8 +178,8 @@ export function HistoryPage() {
     return (
       <>
         {header}
-        <EmptyState icon={RadioTower} title="Chưa có trạm hoạt động">
-          Lịch sử xuất hiện khi trạm được duyệt và có dữ liệu.
+        <EmptyState icon={RadioTower} title={t("common.noStations")}>
+          {t("history.noStationsBody")}
         </EmptyState>
       </>
     );
@@ -190,8 +188,8 @@ export function HistoryPage() {
     return (
       <>
         {header}
-        <EmptyState icon={MapPinned} title={`Không tìm thấy trạm ${code}`} action={<StationPicker stations={list} value={null} onChange={select} />}>
-          Trạm không tồn tại hoặc không còn được công khai. Hãy chọn một trạm trong danh sách.
+        <EmptyState icon={MapPinned} title={t("overview.notFoundTitle", { code })} action={<StationPicker stations={list} value={null} onChange={select} />}>
+          {t("overview.notFoundBody")}
         </EmptyState>
       </>
     );
@@ -202,50 +200,50 @@ export function HistoryPage() {
       {header}
 
       <Reveal order={0}>
-      <section className="card filters" aria-label="Bộ lọc">
+      <section className="card filters" aria-label={t("history.filters")}>
         <StationPicker stations={list} value={code} onChange={select} />
         <div className="field">
-          <span id="range-label">Khoảng thời gian</span>
+          <span id="range-label">{t("history.range")}</span>
           <div className="segmented" role="group" aria-labelledby="range-label">
             {RANGES.map((r) => (
               <button key={r.key} type="button" aria-pressed={rangeKey === r.key} onClick={() => update({ range: r.key, res: null })}>
-                {r.label}
+                {r.label()}
               </button>
             ))}
             <button type="button" aria-pressed={custom} onClick={() => update({ range: "custom" })}>
-              Tùy chọn
+              {t("history.custom")}
             </button>
           </div>
         </div>
         {custom && (
           <div className="field field--row">
             <label className="field">
-              <span>Từ</span>
+              <span>{t("history.from")}</span>
               <input type="datetime-local" value={customFrom} max={customTo} onChange={(e) => e.target.value && setCustomFrom(e.target.value)} />
             </label>
             <label className="field">
-              <span>Đến</span>
+              <span>{t("history.to")}</span>
               <input type="datetime-local" value={customTo} min={customFrom} onChange={(e) => e.target.value && setCustomTo(e.target.value)} />
             </label>
           </div>
         )}
         <div className="field">
-          <span id="res-label">Độ phân giải</span>
+          <span id="res-label">{t("history.resolution")}</span>
           <div className="segmented" role="group" aria-labelledby="res-label">
             {allowed.map((r) => (
               <button key={r} type="button" aria-pressed={resolution === r} onClick={() => update({ res: r })}>
-                {RESOLUTION_LABEL[r]}
+                {resolutionLabel(r)}
               </button>
             ))}
           </div>
         </div>
         <div className="field">
-          <span id="metrics-label">Thông số</span>
+          <span id="metrics-label">{t("history.metrics")}</span>
           <div className="chips" role="group" aria-labelledby="metrics-label">
             {METRICS.map((m) => (
               <button key={m.key} type="button" className="chip" aria-pressed={!hidden.has(m.key)} onClick={() => toggle(m.key)}>
                 <span className="chip__dot" style={{ background: m.color }} aria-hidden="true" />
-                {m.key === "aqi" ? AQI_LABEL[resolution] : m.label}
+                {m.key === "aqi" ? aqiLabel(resolution) : metricLabel(m)}
               </button>
             ))}
           </div>
@@ -254,17 +252,17 @@ export function HistoryPage() {
       </Reveal>
 
       {rangeError && (
-        <StatusBanner tone="warning" title="Khoảng thời gian quá dài">
-          {rangeError.message} Hãy chọn khoảng ngắn hơn hoặc độ phân giải {resolution === "raw" ? "5 phút hoặc theo giờ" : "theo giờ hoặc theo ngày"}.
+        <StatusBanner tone="warning" title={t("history.tooLong")}>
+          {t(resolution === "raw" ? "history.tooLongRaw" : "history.tooLongOther", { message: rangeError.message })}
         </StatusBanner>
       )}
       {series.isError && !rangeError && <ErrorState message={series.error.message} onRetry={() => void series.refetch()} />}
       {series.isRefetchError && !rangeError && (
-        <StatusBanner tone="offline" title="Mất kết nối tới máy chủ">
-          Đang hiển thị dữ liệu tải lúc {formatDateTime(new Date(series.dataUpdatedAt))}; tự thử lại.
+        <StatusBanner tone="offline" title={t("common.serverOffline")}>
+          {t("common.serverOfflineBody", { time: formatDateTime(new Date(series.dataUpdatedAt)) })}
         </StatusBanner>
       )}
-      {series.isPending && <div className="skeleton skeleton--chart" aria-busy="true" aria-label="Đang tải dữ liệu" />}
+      {series.isPending && <div className="skeleton skeleton--chart" aria-busy="true" aria-label={t("common.loading")} />}
       {data && !rangeError && (
         <Reveal order={1} className="overview">
           <HistoryBody data={data} hidden={hidden} levels={scale.data?.items} />
@@ -283,25 +281,26 @@ const PROFILE_DAYS = [7, 30, 90] as const;
 
 /** Chu kỳ ngày: giờ nào trong ngày thường ô nhiễm nhất ở trạm, tính trên 7/30/90 ngày gần nhất. */
 function ProfileSection({ code, name, levels }: { code: string; name: string; levels: Parameters<typeof levelByValue>[0] }) {
+  const { t } = useTranslation();
   const [days, setDays] = useState<(typeof PROFILE_DAYS)[number]>(30);
   const profile = useProfile(code, days);
-  const title = `AQI trung bình theo giờ trong ngày tại ${name}`;
+  const title = t("profile.title", { name });
   return (
     <section className="panel" aria-labelledby="profile-title">
       <header className="section__head--row">
         <div>
-          <h2 id="profile-title" className="panel__title">Giờ nào trong ngày thường ô nhiễm nhất</h2>
-          <p className="section__sub">Mỗi cột là trung bình AQI của một giờ trong ngày (giờ kết thúc, giờ Việt Nam) trong {days} ngày gần nhất.</p>
+          <h2 id="profile-title" className="panel__title">{t("profile.heading")}</h2>
+          <p className="section__sub">{t("profile.sub", { days })}</p>
         </div>
-        <div className="segmented" role="group" aria-label="Số ngày tính trung bình">
+        <div className="segmented" role="group" aria-label={t("profile.daysGroup")}>
           {PROFILE_DAYS.map((d) => (
-            <button key={d} type="button" aria-pressed={days === d} aria-label={`Chu kỳ ngày tính trên ${d} ngày`} onClick={() => setDays(d)}>
-              {d} ngày
+            <button key={d} type="button" aria-pressed={days === d} aria-label={t("profile.daysButton", { days: d })} onClick={() => setDays(d)}>
+              {t("common.days", { count: d })}
             </button>
           ))}
         </div>
       </header>
-      {profile.isPending && <div className="skeleton skeleton--chart" aria-busy="true" aria-label="Đang tải chu kỳ ngày" />}
+      {profile.isPending && <div className="skeleton skeleton--chart" aria-busy="true" aria-label={t("profile.loading")} />}
       {profile.isError && <ErrorState message={profile.error.message} onRetry={() => void profile.refetch()} />}
       {profile.data && <ProfileChart data={profile.data} levels={levels} title={title} />}
     </section>
@@ -310,6 +309,7 @@ function ProfileSection({ code, name, levels }: { code: string; name: string; le
 
 /** Ghi chú độ phân giải, thẻ thống kê và các biểu đồ của dữ liệu đã tải. */
 function HistoryBody({ data, hidden, levels }: { data: Series; hidden: Set<SeriesMetric>; levels: Parameters<typeof levelByValue>[0] }) {
+  const { t } = useTranslation();
   const visible = METRICS.filter((m) => !hidden.has(m.key));
   const points = useMemo(
     () =>
@@ -319,7 +319,7 @@ function HistoryBody({ data, hidden, levels }: { data: Series; hidden: Set<Serie
     [data],
   );
   const unit = (k: SeriesMetric) => (k === "aqi" ? "" : (data.units[k] ?? ""));
-  const label = (m: Metric) => (m.key === "aqi" ? AQI_LABEL[data.resolution] : m.label);
+  const label = (m: Metric) => (m.key === "aqi" ? aqiLabel(data.resolution) : metricLabel(m));
   const chart = (keys: SeriesMetric[], axisOf: (k: SeriesMetric) => 0 | 1 = () => 0): ChartSeries[] =>
     visible
       .filter((m) => keys.includes(m.key))
@@ -333,20 +333,20 @@ function HistoryBody({ data, hidden, levels }: { data: Series; hidden: Set<Serie
         colorOf: m.key === "aqi" ? (v: number) => levelByValue(levels, v)?.color : undefined,
       }));
   const charts = [
-    { id: "aqi", title: AQI_LABEL[data.resolution], series: chart(["aqi"]) },
-    { id: "pm", title: "Bụi mịn: so sánh PM2.5 và PM10", series: chart(["pm25", "pm10"]) },
-    { id: "gas", title: "Khí: eCO₂ và TVOC", series: chart(["co2", "tvoc"], (k) => (k === "tvoc" ? 1 : 0)) },
-    { id: "climate", title: "Nhiệt độ và độ ẩm", series: chart(["temperature", "humidity"], (k) => (k === "humidity" ? 1 : 0)) },
+    { id: "aqi", title: aqiLabel(data.resolution), series: chart(["aqi"]) },
+    { id: "pm", title: t("history.pmChart"), series: chart(["pm25", "pm10"]) },
+    { id: "gas", title: t("history.gasChart"), series: chart(["co2", "tvoc"], (k) => (k === "tvoc" ? 1 : 0)) },
+    { id: "climate", title: t("history.climateChart"), series: chart(["temperature", "humidity"], (k) => (k === "humidity" ? 1 : 0)) },
   ].filter((c) => c.series.length > 0);
   const withData = data.time.filter((_, i) => METRICS.some((m) => data[m.key]?.[i] != null)).length;
 
   return (
     <>
       <p className="section__sub">
-        {NOTE[data.resolution]} {withData.toLocaleString("vi-VN")} mốc có dữ liệu; mốc thiếu để trống, không nội suy.
+        {t("history.points", { note: noteOf(data.resolution), count: withData, formattedCount: formatNumber(withData, 0) })}
       </p>
       {visible.length > 0 && (
-        <div className="stats" aria-label="Thống kê trong khoảng đã chọn">
+        <div className="stats" aria-label={t("history.statsLabel")}>
           {visible.map((m) => {
             const st = stats(points[m.key].map(([, v]) => v));
             const level = m.key === "aqi" && st ? levelByValue(levels, Math.round(st.avg)) : null;
@@ -354,14 +354,14 @@ function HistoryBody({ data, hidden, levels }: { data: Series; hidden: Set<Serie
               <article key={m.key} className="stat">
                 <h3 className="stat__label">
                   <span className="chip__dot" style={{ background: level?.color ?? m.color }} aria-hidden="true" />
-                  {label(m)} trung bình
+                  {t("history.average", { label: label(m) })}
                 </h3>
                 <p className="stat__value">
                   {st ? formatNumber(st.avg, m.digits) : EMPTY}
                   {st && unit(m.key) && <small> {unit(m.key)}</small>}
                 </p>
                 <p className="stat__range">
-                  {st ? `Thấp nhất ${formatNumber(st.min, m.digits)} · Cao nhất ${formatNumber(st.max, m.digits)}` : "Không có dữ liệu"}
+                  {st ? t("history.minMax", { min: formatNumber(st.min, m.digits), max: formatNumber(st.max, m.digits) }) : t("history.noData")}
                 </p>
               </article>
             );
@@ -371,12 +371,12 @@ function HistoryBody({ data, hidden, levels }: { data: Series; hidden: Set<Serie
       {charts.map((c) => (
         <article key={c.id} className="panel">
           <h2 className="panel__title">{c.title}</h2>
-          <SeriesChart title={c.title} series={c.series} zoom emptyText="Chưa có dữ liệu trong khoảng đã chọn" />
+          <SeriesChart title={c.title} series={c.series} zoom emptyText={t("history.chartEmpty")} />
         </article>
       ))}
       {charts.length === 0 && (
-        <EmptyState icon={RadioTower} title="Chưa chọn thông số nào">
-          Bật ít nhất một thông số ở bộ lọc phía trên để xem biểu đồ.
+        <EmptyState icon={RadioTower} title={t("history.noMetrics")}>
+          {t("history.noMetricsBody")}
         </EmptyState>
       )}
     </>

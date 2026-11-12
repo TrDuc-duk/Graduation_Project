@@ -1,6 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { RadioTower } from "lucide-react";
 import { useCallback, useMemo } from "react";
+import { useTranslation } from "react-i18next";
 import { publicKeys } from "@/api/public";
 import type { AqiLevel, StationOut, StationsGeoJson } from "@/api/publicTypes";
 import { EmptyState } from "@/components/common/EmptyState";
@@ -32,6 +33,7 @@ export function byHourlyAqi(a: StationOut, b: StationOut): number {
  * danh sách trạm xếp theo AQI giờ, bấm một dòng để mở trạm trên bản đồ. Trạm đang chọn nằm trên URL (`?station=`).
  */
 export function MapPage() {
+  const { t } = useTranslation();
   const live = useLive();
   const client = useQueryClient();
   const { code, select } = useStationParam();
@@ -44,9 +46,9 @@ export function MapPage() {
   return (
     <>
       <PageHeader
-        eyebrow="Bản đồ"
-        title="Bản đồ chất lượng không khí"
-        subtitle={`Chỉ số AQI Mỹ theo giờ tại các trạm quan trắc${geo.data ? ` · ${stations.length} trạm` : ""}`}
+        eyebrow={t("map.eyebrow")}
+        title={t("map.title")}
+        subtitle={`${t("map.subtitle")}${geo.data ? t("map.count", { count: stations.length }) : ""}`}
         actions={
           <RefreshControl
             lastSuccessAt={updatedAt}
@@ -58,21 +60,21 @@ export function MapPage() {
       />
 
       {geo.isError && !geo.data && <ErrorState message={geo.error.message} onRetry={() => void geo.refetch()} />}
-      {geo.isPending && <div className="skeleton skeleton--map" aria-busy="true" aria-label="Đang tải bản đồ" />}
+      {geo.isPending && <div className="skeleton skeleton--map" aria-busy="true" aria-label={t("map.loading")} />}
 
       {geo.data && (
         <main className="overview">
           {geo.isRefetchError && (
-            <StatusBanner tone="offline" title="Mất kết nối tới máy chủ">
-              Đang hiển thị dữ liệu tải lúc {updatedAt ? formatDateTime(updatedAt) : EMPTY}; tự thử lại.
+            <StatusBanner tone="offline" title={t("common.serverOffline")}>
+              {t("common.serverOfflineBody", { time: updatedAt ? formatDateTime(updatedAt) : EMPTY })}
             </StatusBanner>
           )}
           <Reveal order={0}>
             <StationMap stations={stations} levels={scale.data?.items} selectedId={code} onSelect={onSelect} />
           </Reveal>
           {stations.length === 0 ? (
-            <EmptyState icon={RadioTower} title="Chưa có trạm hoạt động">
-              Trạm xuất hiện trên bản đồ khi được duyệt và có tọa độ.
+            <EmptyState icon={RadioTower} title={t("common.noStations")}>
+              {t("map.noStationsBody")}
             </EmptyState>
           ) : (
             <Reveal order={1}>
@@ -97,10 +99,11 @@ function StationList({
   selectedId: string | null;
   onSelect: (id: string) => void;
 }) {
+  const { t } = useTranslation();
   return (
     <section className="card" aria-labelledby="stations-title">
-      <h2 id="stations-title" className="card__title">Các trạm quan trắc</h2>
-      <p className="card__sub">Xếp theo AQI giờ, cao nhất ở đầu · bấm một trạm để xem trên bản đồ</p>
+      <h2 id="stations-title" className="card__title">{t("map.listTitle")}</h2>
+      <p className="card__sub">{t("map.listSub")}</p>
       <ol className="station-list">
         {stations.map((s) => {
           const level = stationLevel(s, levels);
@@ -130,8 +133,8 @@ function StationList({
                 </span>
                 <span className="station-row__tags">
                   <small>{s.latest ? formatAge(s.latest.age_minutes * 60) : EMPTY}</small>
-                  {isOffline(s) && <span className="tag tag--pending">Mất kết nối</span>}
-                  {s.is_simulated && <span className="tag tag--sim">Mô phỏng</span>}
+                  {isOffline(s) && <span className="tag tag--pending">{t("common.offline")}</span>}
+                  {s.is_simulated && <span className="tag tag--sim">{t("common.simulated")}</span>}
                 </span>
               </button>
             </li>

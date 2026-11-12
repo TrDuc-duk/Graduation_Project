@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { AqiLevel, LevelKey } from "@/api/publicTypes";
@@ -16,6 +17,7 @@ export function isRiseToAlert(prev: LevelKey | null | undefined, next: LevelKey 
  * ngay). Đổi trạm không tính là tăng. Mức nghiêm trọng dùng `role="alert"`, còn lại `role="status"`.
  */
 export function AqiToast({ station, stationName, level }: { station: string; stationName: string; level: AqiLevel | null }) {
+  const { t } = useTranslation();
   const seen = useRef<{ station: string; level: LevelKey | null } | null>(null);
   const [shown, setShown] = useState<AqiLevel | null>(null);
 
@@ -39,10 +41,10 @@ export function AqiToast({ station, stationName, level }: { station: string; sta
     <div className="aqi-toast" role={critical ? "alert" : "status"}
          style={{ background: shown.soft, color: shown.text_color, borderColor: shown.color }}>
       <div>
-        <strong>{stationName}: AQI giờ lên mức {shown.label}</strong>
+        <strong>{t("aqi.toastTitle", { station: stationName, level: shown.label })}</strong>
         <p>{shown.alert.message}</p>
       </div>
-      <button type="button" className="aqi-toast__close" onClick={() => setShown(null)} aria-label="Đóng thông báo">
+      <button type="button" className="aqi-toast__close" onClick={() => setShown(null)} aria-label={t("aqi.toastClose")}>
         <X size={18} aria-hidden="true" />
       </button>
     </div>

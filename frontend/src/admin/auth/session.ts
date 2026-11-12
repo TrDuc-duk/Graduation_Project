@@ -1,4 +1,4 @@
-import { API_BASE, ApiError, LANG, toApiError } from "@/api/client";
+import { ADMIN_LANG, API_BASE, ApiError, toApiError } from "@/api/client";
 import { type AdminUser, type EndReason, useAuth } from "./store";
 
 // Refresh/đăng nhập/đăng xuất (frontend_design 5.3, backend_design 11.7, R20, R33).
@@ -56,7 +56,7 @@ async function authFetch(path: string, init: RequestInit = {}): Promise<Response
     return await fetch(`${API_BASE}/auth${path}`, {
       credentials: "include", // cookie refresh (HttpOnly, Path=/api/v1/auth)
       ...init,
-      headers: { "Accept-Language": LANG, ...(init.body ? { "Content-Type": "application/json" } : {}), ...init.headers },
+      headers: { "Accept-Language": ADMIN_LANG, ...(init.body ? { "Content-Type": "application/json" } : {}), ...init.headers },
     });
   } catch {
     throw new ApiError("Không kết nối được tới máy chủ", "NETWORK", true);

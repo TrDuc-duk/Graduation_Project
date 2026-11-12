@@ -3,6 +3,8 @@ import { AriaComponent, DataZoomComponent, GridComponent, LegendComponent, Toolt
 import * as echarts from "echarts/core";
 import { CanvasRenderer } from "echarts/renderers";
 import { useEffect, useRef } from "react";
+import { useTranslation } from "react-i18next";
+import i18n from "@/i18n";
 import { EMPTY, formatDateTime, formatDayHour, formatNumber, formatTime } from "@/lib/format";
 
 // Chỉ nạp các phần ECharts thực sự dùng (frontend_design 2)
@@ -37,6 +39,7 @@ const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matc
 
 /** Biểu đồ đường theo thời gian; mỗi trục y ghi rõ đơn vị, giá trị null để đứt quãng (không nội suy). */
 export function SeriesChart({ title, series, emptyText, zoom }: Props) {
+  const { t } = useTranslation();
   const ref = useRef<HTMLDivElement>(null);
   const chartRef = useRef<echarts.ECharts | null>(null);
   const hasData = series.some((s) => s.points.some(([, v]) => v !== null));
@@ -65,7 +68,7 @@ export function SeriesChart({ title, series, emptyText, zoom }: Props) {
       <div ref={ref} className="chart__canvas" role="img" aria-label={`${title}: ${series.map((s) => withUnit(s.name, s.unit)).join(", ")}`} />
       {!hasData && <p className="chart__empty">{emptyText}</p>}
       {hasData && (
-        <div className="chart__summary" aria-label="Giá trị gần nhất của từng chỉ số">
+        <div className="chart__summary" aria-label={t("chart.latestLabel")}>
           {series.filter((s) => s.summary !== false).map((s) => {
             const latest = [...s.points].reverse().find(([, v]) => v !== null); // giá trị gần nhất có dữ liệu
             return (
@@ -76,7 +79,7 @@ export function SeriesChart({ title, series, emptyText, zoom }: Props) {
               </div>
             );
           })}
-          <span className="chart__note">Giá trị gần nhất · Khoảng thiếu dữ liệu được để trống</span>
+          <span className="chart__note">{t("chart.latestNote")}</span>
         </div>
       )}
     </div>
@@ -198,7 +201,7 @@ function tooltipHtml(params: TooltipParam[], series: ChartSeries[]): string {
     return `<div class="chart-tooltip__row"><span>${p.marker}${escapeHtml(s.name)}</span><strong>${v}<small>${v === EMPTY ? "" : ` ${escapeHtml(s.unit)}`}</small></strong></div>${extra}`;
   });
   const batchSize = Math.max(...counts.values());
-  const note = batchSize > 1 ? `<div class="chart-tooltip__time">Nhiều mẫu cùng thời điểm · Hiển thị mẫu cuối</div>` : "";
+  const note = batchSize > 1 ? `<div class="chart-tooltip__time">${escapeHtml(i18n.t("chart.batch"))}</div>` : "";
   return `<div class="chart-tooltip__time">${escapeHtml(time)}</div>${rows.join("")}${note}`;
 }
 

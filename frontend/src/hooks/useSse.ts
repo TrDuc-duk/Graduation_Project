@@ -1,6 +1,6 @@
 import { type EventSourceMessage, fetchEventSource } from "@microsoft/fetch-event-source";
 import { useEffect, useRef, useState } from "react";
-import { API_BASE, LANG } from "@/api/client";
+import { ADMIN_LANG, API_BASE } from "@/api/client";
 
 /**
  * Trạng thái kết nối SSE:
@@ -80,7 +80,8 @@ export function useSse({
       void fetchEventSource(`${API_BASE}${path}`, {
         signal: current.signal,
         openWhenHidden: true, // việc đóng khi ẩn do hook tự quản lý (5 phút), không đóng ngay như mặc định
-        headers: { Accept: "text/event-stream", "Accept-Language": LANG, ...handlers.current.headers?.() },
+        // Mặc định tiếng Việt (Admin); trang công khai ghi đè bằng ngôn ngữ đang chọn qua `headers`
+        headers: { Accept: "text/event-stream", "Accept-Language": ADMIN_LANG, ...handlers.current.headers?.() },
         async onopen(res) {
           if (res.ok && res.headers.get("content-type")?.startsWith("text/event-stream")) {
             attempt = 0;

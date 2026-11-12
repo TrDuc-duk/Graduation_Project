@@ -2,6 +2,7 @@ import { type QueryClient, type QueryKey, useQueryClient } from "@tanstack/react
 import { useEffect, useMemo, useRef } from "react";
 import { useOutletContext } from "react-router";
 import { publicKeys } from "@/api/public";
+import { currentLang } from "@/i18n";
 import { type SseStatus, useSse } from "./useSse";
 
 export const FLUSH_MS = 300; // gom các sự kiện đến dồn dập thành một lượt làm mới
@@ -71,6 +72,7 @@ export function usePublicLive(): PublicLive {
     path: "/stream/public",
     onEvent: (name, data) => invalidator.current?.add(keysFor(name, data)),
     onResync: () => invalidator.current?.all(),
+    headers: () => ({ "Accept-Language": currentLang() }),
   });
   return useMemo(
     () => ({ status, refetchMs: status === "open" ? POLL_HEALTHY_MS : POLL_LIMITED_MS }),

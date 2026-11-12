@@ -1,3 +1,4 @@
+import { applyAdminLocale } from "@/i18n";
 import "./admin.css";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
@@ -51,6 +52,7 @@ function useSessionLifecycle() {
 
 /** Khu quản trị `/admin/*` (chunk riêng, nạp lười): đăng nhập, các trang cần phiên trong AdminLayout. */
 export default function AdminApp() {
+  applyAdminLocale(); // khu quản trị luôn tiếng Việt, kể cả khi trang công khai đang chọn tiếng Anh
   useAdminScope();
   useSessionLifecycle();
   return (

@@ -3,6 +3,8 @@ import { AriaComponent, GridComponent, TooltipComponent } from "echarts/componen
 import * as echarts from "echarts/core";
 import { CanvasRenderer } from "echarts/renderers";
 import { useEffect, useRef } from "react";
+import { Trans, useTranslation } from "react-i18next";
+import i18n from "@/i18n";
 import type { AqiLevel, ProfileOut } from "@/api/publicTypes";
 import { levelByValue } from "@/lib/aqi";
 import { formatNumber } from "@/lib/format";
@@ -31,6 +33,7 @@ export function peakHours(items: ProfileOut["items"]) {
  * chữ trong tooltip và bảng). Một chuỗi nên không có chú giải; giờ không có dữ liệu để trống. Có bảng thay thế.
  */
 export function ProfileChart({ data, levels, title }: { data: ProfileOut; levels: AqiLevel[] | undefined; title: string }) {
+  const { t, i18n: { language } } = useTranslation();
   const ref = useRef<HTMLDivElement>(null);
   const chartRef = useRef<echarts.ECharts | null>(null);
   const peak = peakHours(data.items);
@@ -50,25 +53,25 @@ export function ProfileChart({ data, levels, title }: { data: ProfileOut; levels
 
   useEffect(() => {
     chartRef.current?.setOption(buildOption(title, data, levels), { notMerge: true });
-  }, [title, data, levels]);
+  }, [title, data, levels, language]);
+  const peakVars = peak && { maxHour: hourLabel(peak.max.hour_of_day), maxAqi: peak.max.aqi, minHour: hourLabel(peak.min.hour_of_day), minAqi: peak.min.aqi };
 
   return (
     <div className="chart">
       <div ref={ref} className="chart__canvas" role="img"
-           aria-label={`${title}. ${peak ? `Cao nhất lúc ${hourLabel(peak.max.hour_of_day)} (AQI ${peak.max.aqi}), thấp nhất lúc ${hourLabel(peak.min.hour_of_day)} (AQI ${peak.min.aqi}).` : "Chưa có dữ liệu."}`} />
-      {!peak && <p className="chart__empty">Chưa có AQI giờ trong {data.days} ngày qua</p>}
-      {peak && (
+           aria-label={`${title}. ${peakVars ? t("profile.peakText", peakVars) : t("profile.noData")}`} />
+      {!peak && <p className="chart__empty">{t("profile.empty", { days: data.days })}</p>}
+      {peakVars && (
         <p className="chart__note profile__peak">
-          Cao nhất lúc <strong>{hourLabel(peak.max.hour_of_day)}</strong> (AQI {peak.max.aqi}) · thấp nhất lúc{" "}
-          <strong>{hourLabel(peak.min.hour_of_day)}</strong> (AQI {peak.min.aqi})
+          <Trans i18nKey="profile.peak" values={peakVars} components={{ 1: <strong />, 3: <strong /> }} />
         </p>
       )}
       <details className="profile__table">
-        <summary>Xem dạng bảng</summary>
+        <summary>{t("profile.table")}</summary>
         <table>
           <caption className="sr-only">{title}</caption>
           <thead>
-            <tr><th scope="col">Giờ</th><th scope="col">AQI trung bình</th><th scope="col">Mức</th><th scope="col">Số giờ có dữ liệu</th></tr>
+            <tr><th scope="col">{t("profile.colHour")}</th><th scope="col">{t("profile.colAqi")}</th><th scope="col">{t("profile.colLevel")}</th><th scope="col">{t("profile.colHours")}</th></tr>
           </thead>
           <tbody>
             {data.items.map((i) => (
@@ -111,10 +114,10 @@ function buildOption(title: string, data: ProfileOut, levels: AqiLevel[] | undef
         const { dataIndex } = p as BarParam;
         const item = data.items[dataIndex];
         const level = levelByValue(levels, item.aqi);
-        return `<div class="chart-tooltip__time">${hourLabel(item.hour_of_day)} · trung bình ${data.days} ngày</div>`
+        return `<div class="chart-tooltip__time">${i18n.t("profile.tooltipHead", { hour: hourLabel(item.hour_of_day), days: data.days })}</div>`
           + `<div class="chart-tooltip__row"><span>AQI</span><strong>${formatNumber(item.aqi, 0)}</strong></div>`
-          + (level ? `<div class="chart-tooltip__row"><span>Mức</span><strong>${level.label}</strong></div>` : "")
-          + `<div class="chart-tooltip__time">${item.n_hours} giờ có dữ liệu</div>`;
+          + (level ? `<div class="chart-tooltip__row"><span>${i18n.t("profile.tooltipLevel")}</span><strong>${level.label}</strong></div>` : "")
+          + `<div class="chart-tooltip__time">${i18n.t("profile.tooltipHours", { count: item.n_hours })}</div>`;
       },
     },
     xAxis: {
@@ -135,7 +138,7 @@ function buildOption(title: string, data: ProfileOut, levels: AqiLevel[] | undef
     },
     series: [
       {
-        name: "AQI trung bình",
+        name: i18n.t("profile.series"),
         type: "bar",
         barCategoryGap: "18%", // khe giữa các cột
         data: data.items.map((i) => ({

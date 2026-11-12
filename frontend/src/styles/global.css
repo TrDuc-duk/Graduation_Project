@@ -208,6 +208,40 @@ select {
   box-shadow: 0 4px 12px rgb(34 197 94 / 0.25);
 }
 
+/* Nút chọn ngôn ngữ VI/EN (trang công khai) */
+.appbar__lang {
+  display: inline-flex;
+  flex: none;
+  padding: 2px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+}
+
+.appbar__lang button {
+  min-width: 40px;
+  min-height: 36px;
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.appbar__lang button[aria-pressed="true"] {
+  background: var(--primary-soft);
+  color: var(--primary-strong);
+}
+
+.appbar__lang button:focus-visible {
+  outline: 2px solid var(--primary-strong);
+  outline-offset: 1px;
+}
+
 .appbar__live {
   display: inline-flex;
   align-items: center;
@@ -347,6 +381,12 @@ select {
   align-items: center;
   gap: var(--space-3);
   justify-self: start;
+  max-width: 100%;
+}
+
+.field--inline select {
+  min-width: 0;
+  max-width: 100%; /* tên trạm dài co lại trong khung, không đẩy thẻ rộng ra */
 }
 
 .field select {
@@ -360,6 +400,8 @@ select {
 
 .segmented {
   display: inline-flex;
+  flex-wrap: wrap; /* nhãn dài (tiếng Anh) xuống dòng thay vì đẩy trang rộng ra ở màn hẹp */
+  max-width: 100%;
   padding: var(--space-1);
   border: 1px solid var(--border);
   border-radius: 12px;
@@ -390,6 +432,7 @@ select {
 /* ---------- trang Tổng quan ---------- */
 .overview {
   display: grid;
+  grid-template-columns: minmax(0, 1fr); /* cột không bị nội dung dài (nhãn tiếng Anh, bảng) kéo rộng hơn màn hình */
   gap: var(--space-5);
 }
 
@@ -1795,6 +1838,21 @@ select {
     --appbar-h: 64px;
   }
 
+  /* Thêm nút VI/EN: thu khoảng cách và cho tên thương hiệu co lại để không tràn ngang ở 390px */
+  .appbar__inner {
+    gap: var(--space-2);
+  }
+
+  .appbar__brand {
+    min-width: 0;
+    overflow: hidden;
+  }
+
+  .appbar__brand > span:last-child {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
   .appbar__toggle {
     display: grid;
   }
@@ -2142,5 +2200,16 @@ select {
 @media (max-width: 480px) {
   .aqi-toast {
     left: var(--space-4);
+  }
+}
+
+@media (max-width: 480px) {
+  .appbar__brand {
+    font-size: 1rem;
+  }
+
+  .appbar__lang button {
+    min-width: 34px;
+    padding: 0 6px;
   }
 }

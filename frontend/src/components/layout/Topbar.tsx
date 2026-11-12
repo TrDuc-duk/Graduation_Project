@@ -1,24 +1,23 @@
 import { BarChart3, LayoutDashboard, Map, Menu, Wind, X } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { NavLink, useLocation } from "react-router";
 import type { SseStatus } from "@/hooks/useSse";
+import { type Lang, LANGS, setLang } from "@/i18n";
 
 // Các trang có trên thanh điều hướng
 const NAV_ITEMS = [
-  { to: "/", label: "Tổng quan", icon: LayoutDashboard },
-  { to: "/map", label: "Bản đồ", icon: Map },
-  { to: "/history", label: "Lịch sử", icon: BarChart3 },
-];
+  { to: "/", key: "nav.overview", icon: LayoutDashboard },
+  { to: "/map", key: "nav.map", icon: Map },
+  { to: "/history", key: "nav.history", icon: BarChart3 },
+] as const;
 
-// Nhãn trạng thái realtime (frontend_design 5.2); luôn có chữ, không chỉ dựa vào màu
-const LIVE_LABEL: Record<SseStatus, { text: string; tone: "ok" | "warn" | "off"; title: string }> = {
-  open: { text: "Trực tiếp", tone: "ok", title: "Đang nhận cập nhật realtime" },
-  connecting: { text: "Đang kết nối", tone: "warn", title: "Đang mở kết nối realtime" },
-  reconnecting: { text: "Đang kết nối lại", tone: "warn", title: "Mất kết nối realtime, đang thử lại" },
-  limited: { text: "Realtime tạm tắt", tone: "warn", title: "Máy chủ đang giới hạn kết nối; dữ liệu làm mới mỗi 60 giây" },
-  paused: { text: "Tạm dừng", tone: "off", title: "Tab ẩn lâu nên đã tạm dừng cập nhật realtime" },
-  closed: { text: "Mất kết nối realtime", tone: "off", title: "Không mở được kết nối realtime; dữ liệu làm mới mỗi 60 giây" },
+// Tông màu trạng thái realtime (frontend_design 5.2); chữ lấy từ live.<trạng thái>, không chỉ dựa vào màu
+const LIVE_TONE: Record<SseStatus, "ok" | "warn" | "off"> = {
+  open: "ok", connecting: "warn", reconnecting: "warn", limited: "warn", paused: "off", closed: "off",
 };
+
+const LANG_NAME: Record<Lang, string> = { vi: "Tiếng Việt", en: "English" };
 
 interface Pill {
   to: string | null; // tab đang nằm dưới pill (null = chưa đo được)
@@ -35,6 +34,7 @@ interface Pill {
  * đóng khi chạm ra ngoài, nhấn Esc hoặc đổi trang. Góc phải hiện trạng thái kết nối realtime.
  */
 export function Topbar({ live }: { live: SseStatus }) {
+  const { t, i18n } = useTranslation();
   const [open, setOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const [pill, setPill] = useState<Pill>({ to: null, onActive: false, left: 0, top: 0, width: 0, height: 0 });
@@ -98,12 +98,12 @@ export function Topbar({ live }: { live: SseStatus }) {
   return (
     <header ref={headerRef} className={`appbar ${scrolled ? "appbar--scrolled" : ""}`}>
       <div className="appbar__inner">
-        <NavLink to="/" className="appbar__brand" aria-label="Giám sát Không khí — trang tổng quan">
+        <NavLink to="/" className="appbar__brand" aria-label={t("nav.brandLabel")}>
           <span className="appbar__logo" aria-hidden="true">
             <Wind size={20} />
           </span>
           <span>
-            Giám sát <strong>Không khí</strong>
+            {t("nav.brandFirst")} <strong>{t("nav.brandSecond")}</strong>
           </span>
         </NavLink>
 
@@ -113,7 +113,7 @@ export function Topbar({ live }: { live: SseStatus }) {
           className="appbar__toggle"
           aria-expanded={open}
           aria-controls="main-nav"
-          aria-label={open ? "Đóng menu" : "Mở menu"}
+          aria-label={open ? t("nav.closeMenu") : t("nav.openMenu")}
           onClick={() => setOpen((v) => !v)}
         >
           {open ? <X size={22} aria-hidden="true" /> : <Menu size={22} aria-hidden="true" />}
@@ -123,7 +123,7 @@ export function Topbar({ live }: { live: SseStatus }) {
           ref={navRef}
           id="main-nav"
           className={`appbar__nav ${open ? "appbar__nav--open" : ""}`}
-          aria-label="Điều hướng chính"
+          aria-label={t("nav.main")}
           onMouseLeave={() => movePill()}
           onBlur={(e) => {
             if (!e.currentTarget.contains(e.relatedTarget)) movePill();
@@ -139,7 +139,7 @@ export function Topbar({ live }: { live: SseStatus }) {
               opacity: pill.to ? 1 : 0,
             }}
           />
-          {NAV_ITEMS.map(({ to, label, icon: Icon }) => (
+          {NAV_ITEMS.map(({ to, key, icon: Icon }) => (
             <NavLink
               key={to}
               to={to}
@@ -149,14 +149,23 @@ export function Topbar({ live }: { live: SseStatus }) {
               onFocus={(e) => movePill(e.currentTarget)}
             >
               <Icon size={18} aria-hidden="true" />
-              {label}
+              {t(key)}
             </NavLink>
           ))}
         </nav>
 
-        <span className={`appbar__live appbar__live--${LIVE_LABEL[live].tone}`} title={LIVE_LABEL[live].title} role="status">
+        <div className="appbar__lang" role="group" aria-label={t("nav.language")}>
+          {LANGS.map((l) => (
+            <button key={l} type="button" lang={l} aria-pressed={i18n.language === l} title={t("nav.switchTo", { lang: LANG_NAME[l] })}
+                    onClick={() => void setLang(l)}>
+              {l.toUpperCase()}
+            </button>
+          ))}
+        </div>
+
+        <span className={`appbar__live appbar__live--${LIVE_TONE[live]}`} title={t(`live.${live}.title`)} role="status">
           <span className="appbar__live-dot" aria-hidden="true" />
-          <span className="appbar__live-text">{LIVE_LABEL[live].text}</span>
+          <span className="appbar__live-text">{t(`live.${live}.text`)}</span>
         </span>
       </div>
     </header>

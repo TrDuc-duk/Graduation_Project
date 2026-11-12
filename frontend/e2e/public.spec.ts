@@ -121,3 +121,29 @@ test("Xếp hạng trạm: chỉ trạm công khai, bấm để đổi trạm; L
   await expect(profile.getByText(/trong 7 ngày gần nhất/)).toBeVisible();
   await noHorizontalOverflow(page);
 });
+
+test("Song ngữ: chọn EN đổi chữ và nhãn từ backend, tải lại vẫn giữ EN; khu quản trị vẫn tiếng Việt", async ({ page }) => {
+  await page.goto("/?station=ST001");
+  await expect(page.getByRole("heading", { name: "Chất lượng không khí tại Trạm Bách Khoa" })).toBeVisible();
+  const enRequest = page.waitForRequest((r) => r.url().includes("/api/v1/public/") && r.headers()["accept-language"] === "en");
+  await page.getByRole("button", { name: "EN", exact: true }).click();
+  await enRequest; // đổi ngôn ngữ → tải lại dữ liệu bằng tiếng Anh (nhãn mức AQI do backend dịch)
+  await expect(page.getByRole("heading", { name: "Air quality at Trạm Bách Khoa" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Overview" }).first()).toBeVisible();
+  await expect(page.getByRole("button", { name: "Use my location" })).toBeVisible();
+  await expect(page.locator("html")).toHaveAttribute("lang", "en");
+  await noHorizontalOverflow(page);
+
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Air quality at Trạm Bách Khoa" })).toBeVisible();
+  await page.goto("/history?station=ST001");
+  await expect(page.getByRole("heading", { name: "Air quality history" })).toBeVisible();
+  await noHorizontalOverflow(page);
+
+  await page.goto("/admin/login");
+  await expect(page.getByLabel("Tên đăng nhập")).toBeVisible();
+  await expect(page.locator("html")).toHaveAttribute("lang", "vi");
+  await page.goto("/?station=ST001");
+  await page.getByRole("button", { name: "VI", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Chất lượng không khí tại Trạm Bách Khoa" })).toBeVisible();
+});

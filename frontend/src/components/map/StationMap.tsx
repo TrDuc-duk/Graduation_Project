@@ -5,9 +5,11 @@ import { LocateFixed, Maximize2, Minimize2, X } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { motion } from "motion/react";
 import { createPortal } from "react-dom";
+import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 import type { AqiLevel, StationOut } from "@/api/publicTypes";
 import { isOffline, levelByKey } from "@/lib/aqi";
+import i18n from "@/i18n";
 import { EMPTY, formatDateTime, formatNumber, formatTime } from "@/lib/format";
 
 // Khung nhìn mặc định khi chưa trạm nào có tọa độ: toàn Việt Nam
@@ -16,8 +18,8 @@ const VIETNAM_ZOOM = 5;
 // Tile nền từ dữ liệu OpenStreetMap, kiểu HOT (màu dịu) do OpenStreetMap France phục vụ, không cần khóa API.
 // tile.openstreetmap.org bị DNS mạng dev chặn; có thể đổi nguồn tile qua biến VITE_MAP_TILE_URL khi build.
 const TILES = import.meta.env.VITE_MAP_TILE_URL ?? "https://{s}.tile.openstreetmap.fr/hot/{z}/{x}/{y}.png";
-const TILE_CREDIT =
-  '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> · Kiểu HOT, máy chủ <a href="https://www.openstreetmap.fr/">OSM France</a>';
+const tileCredit = () =>
+  `© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> · ${i18n.t("map.attribution")} <a href="https://www.openstreetmap.fr/">OSM France</a>`;
 
 interface Props {
   stations: StationOut[];
@@ -54,6 +56,7 @@ function markerIcon(station: StationOut, level: AqiLevel | null, active: boolean
  * (nội dung React qua portal); nút toàn màn hình, nút về các trạm, nút zoom; chú giải 6 mức AQI ở đáy.
  */
 export function StationMap({ stations, levels, selectedId, onSelect }: Props) {
+  const { t } = useTranslation();
   const frameRef = useRef<HTMLDivElement>(null);
   const boxRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<L.Map | null>(null);
@@ -81,8 +84,8 @@ export function StationMap({ stations, levels, selectedId, onSelect }: Props) {
   useEffect(() => {
     if (!boxRef.current) return;
     const map = L.map(boxRef.current, { zoomControl: false }).setView(VIETNAM, VIETNAM_ZOOM);
-    L.tileLayer(TILES, { maxZoom: 19, attribution: TILE_CREDIT }).addTo(map);
-    L.control.zoom({ position: "bottomright", zoomInTitle: "Phóng to", zoomOutTitle: "Thu nhỏ" }).addTo(map);
+    L.tileLayer(TILES, { maxZoom: 19, attribution: tileCredit() }).addTo(map);
+    L.control.zoom({ position: "bottomright", zoomInTitle: i18n.t("map.zoomIn"), zoomOutTitle: i18n.t("map.zoomOut") }).addTo(map);
     map.attributionControl.setPrefix(false);
     layerRef.current = L.layerGroup().addTo(map);
     popupRef.current = L.popup({ closeButton: false, offset: [0, -14], maxWidth: 300, minWidth: 240 }).setContent(popupEl);
@@ -104,7 +107,7 @@ export function StationMap({ stations, levels, selectedId, onSelect }: Props) {
       const level = stationLevel(s, levels);
       L.marker(position(s), {
         icon: markerIcon(s, level, s.id === selectedId),
-        title: `${s.id} ${s.name}: AQI giờ ${s.hourly?.aqi ?? "chưa có"}${level ? `, ${level.label}` : ""}`,
+        title: i18n.t("map.markerTitle", { code: s.id, name: s.name, aqi: s.hourly?.aqi ?? i18n.t("map.noAqi") }) + (level ? `, ${level.label}` : ""),
         riseOnHover: true,
         keyboard: true,
       })
@@ -150,21 +153,21 @@ export function StationMap({ stations, levels, selectedId, onSelect }: Props) {
 
   return (
     <div ref={frameRef} className={`map ${fullscreen ? "map--fullscreen" : ""}`}>
-      <div ref={boxRef} className="map__viewport" aria-label="Bản đồ trạm quan trắc" />
+      <div ref={boxRef} className="map__viewport" aria-label={t("map.viewport")} />
 
       <div className="map__tools">
-        <button type="button" className="map-ctrl" onClick={toggleFullscreen} aria-label={fullscreen ? "Thoát toàn màn hình" : "Xem toàn màn hình"}>
+        <button type="button" className="map-ctrl" onClick={toggleFullscreen} aria-label={fullscreen ? t("map.fullscreenExit") : t("map.fullscreen")}>
           {fullscreen ? <Minimize2 size={18} aria-hidden="true" /> : <Maximize2 size={18} aria-hidden="true" />}
         </button>
-        <button type="button" className="map-ctrl" onClick={fitStations} aria-label="Về các trạm">
+        <button type="button" className="map-ctrl" onClick={fitStations} aria-label={t("map.fit")}>
           <LocateFixed size={18} aria-hidden="true" />
         </button>
       </div>
 
-      {stations.length === 0 && <p className="map__notice">Chưa có trạm công khai nào.</p>}
+      {stations.length === 0 && <p className="map__notice">{t("map.noPublic")}</p>}
 
       {levels && (
-        <ol className="map__legend" aria-label="Chú giải AQI Mỹ">
+        <ol className="map__legend" aria-label={t("map.legend")}>
           {levels.map((l) => (
             <li key={l.level} style={{ background: l.color, color: l.text_color }}>
               {l.label}
@@ -184,6 +187,7 @@ export function StationMap({ stations, levels, selectedId, onSelect }: Props) {
 
 /** Nội dung popup: AQI giờ và mức, AQI tức thời, PM2.5, PM10, thời điểm, liên kết sang Tổng quan và Lịch sử. */
 function StationPopup({ station, level, onClose }: { station: StationOut; level: AqiLevel | null; onClose: () => void }) {
+  const { t } = useTranslation();
   const { latest, hourly } = station;
   // Chỉ animate nội dung bên trong (khung popup do Leaflet định vị bằng transform riêng): mọc từ phía marker
   // (đáy giữa) từ scale.popover trên spring.pop; giảm chuyển động thì chỉ mờ dần. Đổi trạm (key) thì chạy lại.
@@ -204,23 +208,23 @@ function StationPopup({ station, level, onClose }: { station: StationOut; level:
           <p className="map-popup__code">
             {station.id}
             {station.district && ` · ${station.district}`}
-            {station.is_simulated && " · Mô phỏng"}
+            {station.is_simulated && ` · ${t("common.simulated")}`}
           </p>
         </div>
-        <button type="button" className="map-popup__close" onClick={onClose} aria-label="Đóng">
+        <button type="button" className="map-popup__close" onClick={onClose} aria-label={t("common.close")}>
           <X size={16} aria-hidden="true" />
         </button>
       </div>
       <p className="map-popup__aqi" style={level ? { background: level.color, color: level.text_color } : undefined}>
         <strong>{hourly?.aqi ?? EMPTY}</strong>
         <span>
-          {level ? level.label : "Chưa có AQI giờ"}
-          {hourly && <small> · AQI giờ đến {formatTime(Date.parse(hourly.hour_end))}</small>}
+          {level ? level.label : t("map.noHourly")}
+          {hourly && <small>{t("map.hourUntil", { time: formatTime(Date.parse(hourly.hour_end)) })}</small>}
         </span>
       </p>
       <dl className="map-popup__stats">
         <div>
-          <dt>AQI tức thời</dt>
+          <dt>{t("aqi.instant")}</dt>
           <dd>{latest?.aqi_instant ?? EMPTY}</dd>
         </div>
         <div>
@@ -233,12 +237,12 @@ function StationPopup({ station, level, onClose }: { station: StationOut; level:
         </div>
       </dl>
       <p className="map-popup__time">
-        Đo lúc {formatDateTime(latest?.measured_at)}
-        {isOffline(station) && <span className="tag tag--pending">Mất kết nối</span>}
+        {t("map.measured", { time: formatDateTime(latest?.measured_at) })}
+        {isOffline(station) && <span className="tag tag--pending">{t("common.offline")}</span>}
       </p>
       <p className="map-popup__links">
-        <Link to={`/?station=${station.id}`}>Tổng quan</Link>
-        <Link to={`/history?station=${station.id}`}>Lịch sử</Link>
+        <Link to={`/?station=${station.id}`}>{t("nav.overview")}</Link>
+        <Link to={`/history?station=${station.id}`}>{t("nav.history")}</Link>
       </p>
     </motion.div>
   );

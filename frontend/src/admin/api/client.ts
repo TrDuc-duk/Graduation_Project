@@ -1,4 +1,4 @@
-import { API_BASE, ApiError, LANG, toApiError } from "@/api/client";
+import { ADMIN_LANG, API_BASE, ApiError, toApiError } from "@/api/client";
 import { endSession, refreshSession } from "@/admin/auth/session";
 import { useAuth } from "@/admin/auth/store";
 
@@ -15,7 +15,7 @@ async function send(path: string, token: string | null, { method = "GET", body, 
       method,
       signal,
       headers: {
-        "Accept-Language": LANG,
+        "Accept-Language": ADMIN_LANG,
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
         ...(body !== undefined ? { "Content-Type": "application/json" } : {}),
       },

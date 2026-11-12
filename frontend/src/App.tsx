@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { Compass } from "lucide-react";
 import { lazy, Suspense } from "react";
 import { BrowserRouter, Link, Route, Routes } from "react-router";
@@ -30,22 +31,24 @@ export function App() {
 
 /** Khung chờ trong lúc tải chunk của trang. */
 function Lazy({ children }: { children: React.ReactNode }) {
-  return <Suspense fallback={<div className="skeleton skeleton--chart" aria-busy="true" aria-label="Đang tải trang" />}>{children}</Suspense>;
+  const { t } = useTranslation();
+  return <Suspense fallback={<div className="skeleton skeleton--chart" aria-busy="true" aria-label={t("common.loadingPage")} />}>{children}</Suspense>;
 }
 
 /** Đường dẫn không tồn tại. */
 function NotFound() {
+  const { t } = useTranslation();
   return (
     <EmptyState
       icon={Compass}
-      title="Không tìm thấy trang"
+      title={t("notFound.title")}
       action={
         <Link to="/" className="btn btn--primary">
-          Về trang tổng quan
+          {t("notFound.back")}
         </Link>
       }
     >
-      Đường dẫn không tồn tại hoặc đã thay đổi.
+      {t("notFound.body")}
     </EmptyState>
   );
 }

@@ -1,20 +1,22 @@
+import { useTranslation } from "react-i18next";
 import { HeartPulse } from "lucide-react";
 import type { AqiLevel } from "@/api/publicTypes";
 import type { StationAqi } from "@/lib/aqi";
 
 /** Khuyến nghị theo cùng nguồn AQI với thẻ chính; nội dung do backend trả. */
 export function HealthAdvice({ level, stale, source }: { level: AqiLevel | null; stale: boolean; source: StationAqi["source"] }) {
+  const { t } = useTranslation();
   return (
     <section className="card" aria-labelledby="advice-title">
       <h2 id="advice-title" className="card__title">
-        Khuyến nghị về sức khỏe
+        {t("aqi.adviceTitle")}
       </h2>
       {level ? (
         <>
           {(stale || source === "instant") && (
             <p className="card__sub">
-              {source === "instant" ? "Tham khảo theo AQI tức thời; chưa có AQI giờ." : "Theo AQI giờ cuối cùng nhận được."}
-              {stale && " Số liệu cũ của trạm mất kết nối."}
+              {source === "instant" ? t("aqi.adviceInstant") : t("aqi.adviceLastHour")}
+              {stale && t("aqi.adviceStale")}
             </p>
           )}
           <p className="advice-text">
@@ -25,7 +27,7 @@ export function HealthAdvice({ level, stale, source }: { level: AqiLevel | null;
           </p>
         </>
       ) : (
-        <p className="card__sub">Chưa có chỉ số AQI để đưa ra khuyến nghị.</p>
+        <p className="card__sub">{t("aqi.adviceNone")}</p>
       )}
     </section>
   );

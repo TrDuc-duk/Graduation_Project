@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { Angry, Annoyed, Clock, Droplets, Frown, type LucideIcon, Meh, Skull, Smile, Thermometer } from "lucide-react";
 import type { LevelKey, StationOut } from "@/api/publicTypes";
 import { AnimatedValue } from "@/components/motion/AnimatedValue";
@@ -25,18 +26,19 @@ interface Props {
  * Số chính và màu luôn dùng cùng nguồn AQI; trạm mất kết nối có nhãn số liệu cũ.
  */
 export function AqiCard({ station, aqi, units }: Props) {
+  const { t } = useTranslation();
   const { hourly, latest } = station;
   const instant = aqi.source === "instant";
   const shown = aqi.level;
   const stale = isOffline(station);
   const Face = shown ? FACES[shown.level] : Meh;
   const style = shown ? { background: shown.color, color: shown.text_color } : undefined;
-  const hourText = instant ? "Tham khảo từ số đo mới nhất" : hourly ? `AQI giờ đến ${formatTime(Date.parse(hourly.hour_end))}` : "Chưa có chỉ số AQI";
+  const hourText = instant ? t("aqi.fromLatest") : hourly ? t("aqi.hourUntil", { time: formatTime(Date.parse(hourly.hour_end)) }) : t("aqi.none");
 
   return (
     <section
       className={`aqi-card ${shown ? "" : "aqi-card--empty"} ${stale ? "aqi-card--stale" : ""}`}
-      aria-label="Chỉ số chất lượng không khí"
+      aria-label={t("aqi.cardLabel")}
     >
       <div className="aqi-card__head" style={style}>
         <div className="aqi-card__box">
@@ -45,29 +47,29 @@ export function AqiCard({ station, aqi, units }: Props) {
               <AnimatedValue value={aqi.value ?? EMPTY} />
             </span>
           </strong>
-          <span>{instant ? "AQI tức thời" : "AQI Mỹ theo giờ"}</span>
+          <span>{instant ? t("aqi.instant") : t("aqi.hourlyUs")}</span>
         </div>
         <div className="aqi-card__level">
           <p>
-            <AnimatedValue value={shown ? shown.label : aqi.value != null ? "Đang tải thang AQI" : "Chưa có AQI"} />
+            <AnimatedValue value={shown ? shown.label : aqi.value != null ? t("aqi.loadingScale") : t("aqi.noneShort")} />
           </p>
           <small>
             {hourText}
-            {stale && aqi.value !== null && <span className="aqi-card__stale">Số liệu cũ</span>}
+            {stale && aqi.value !== null && <span className="aqi-card__stale">{t("aqi.stale")}</span>}
           </small>
         </div>
         <Face className="aqi-card__face" size={40} strokeWidth={1.5} aria-hidden="true" />
       </div>
 
       <p className="aqi-card__row">
-        <span>{instant ? "AQI giờ (đang chờ)" : "AQI tức thời"}</span>
+        <span>{instant ? t("aqi.hourlyPending") : t("aqi.instant")}</span>
         <span data-testid={instant ? "aqi-hourly" : "aqi-instant"}>
           <AnimatedValue value={instant ? EMPTY : latest?.aqi_instant ?? EMPTY} />
         </span>
       </p>
       <p className="aqi-card__row">
         <span>
-          Bụi mịn <strong>PM2.5</strong>
+          {t("aqi.fineDust")} <strong>PM2.5</strong>
         </span>
         <span>
           {formatNumber(latest?.pm25)} {latest?.pm25 != null && units.pm25}
@@ -78,7 +80,7 @@ export function AqiCard({ station, aqi, units }: Props) {
         <div>
           <dt>
             <Thermometer size={16} aria-hidden="true" />
-            <span className="sr-only">Nhiệt độ</span>
+            <span className="sr-only">{t("common.temperature")}</span>
           </dt>
           <dd>
             {formatNumber(latest?.temperature)}
@@ -88,7 +90,7 @@ export function AqiCard({ station, aqi, units }: Props) {
         <div>
           <dt>
             <Droplets size={16} aria-hidden="true" />
-            <span className="sr-only">Độ ẩm</span>
+            <span className="sr-only">{t("common.humidity")}</span>
           </dt>
           <dd>
             {formatNumber(latest?.humidity, 0)}
@@ -98,7 +100,7 @@ export function AqiCard({ station, aqi, units }: Props) {
         <div>
           <dt>
             <Clock size={16} aria-hidden="true" />
-            <span className="sr-only">Đo lúc</span>
+            <span className="sr-only">{t("common.measuredAt")}</span>
           </dt>
           <dd>{latest ? formatTime(Date.parse(latest.measured_at)) : EMPTY}</dd>
         </div>
