@@ -7,6 +7,8 @@
 #include "common/debug.h"
 #include "common/packet.h"
 #include "core/nvs_config.h"
+#include "net/device_auth.h"
+#include "net/tls.h"
 
 // =============================================================================
 //  HTTP CLIENT IMPLEMENTATION
@@ -29,6 +31,53 @@
 //  }
 // =============================================================================
 
+/**
+ * POST JSON tới server qua HTTPS đã kiểm chứng chỉ.
+ * Có khóa riêng: ký request (header X-Gateway-Id, X-Key-Version, X-Counter, X-Signature), không gửi secret.
+ * Chưa có khóa: gửi secret chung + claim_token để server giao khóa khi đã duyệt.
+ * Mỗi lần gọi là một request mới (bộ đếm mới), nên gửi lại sau lỗi vẫn hợp lệ.
+ */
+static int postJson(const char* url, JsonDocument& doc, String& response) {
+    bool signedReq = auth_hasKey();
+    if (signedReq) {
+        doc.remove("secret");
+        doc.remove("claim_token");
+    } else {
+        doc["secret"]      = GATEWAY_SECRET;
+        doc["claim_token"] = auth_claim();
+    }
+    String body;
+    serializeJson(doc, body);
+
+    WiFiClientSecure client;
+    tls_configure(client);
+    HTTPClient http;
+    http.begin(client, url);
+    http.addHeader("Content-Type", "application/json");
+    http.setTimeout(API_TIMEOUT_MS);
+    if (signedReq) {
+        uint64_t counter = auth_nextCounter();
+        char signature[65], counterStr[24], versionStr[12];
+        auth_sign(cfg_gatewayId, counter, body, signature);
+        snprintf(counterStr, sizeof(counterStr), "%llu", (unsigned long long)counter);
+        snprintf(versionStr, sizeof(versionStr), "%u", (unsigned)auth_keyVersion());
+        http.addHeader("X-Gateway-Id", cfg_gatewayId);
+        http.addHeader("X-Key-Version", versionStr);
+        http.addHeader("X-Counter", counterStr);
+        http.addHeader("X-Signature", signature);
+    }
+    int httpCode = http.POST(body);
+    response = httpCode > 0 ? http.getString() : String();
+    http.end();
+    auth_handleResponse(httpCode, response);
+    return httpCode;
+}
+
+/** Response an toàn để in log: bỏ hẳn nội dung nếu có khóa riêng trong đó. */
+static const char* loggable(const String& response) {
+    return response.indexOf("device_key") >= 0 ? "(có khóa riêng, không in)" : response.c_str();
+}
+
 bool http_sendBatch(const BufferedPacket* packets, uint8_t count) {
     if (count == 0) return true;
 
@@ -37,7 +86,6 @@ bool http_sendBatch(const BufferedPacket* packets, uint8_t count) {
     JsonDocument doc;
 
     doc["gateway_id"] = cfg_gatewayId;
-    doc["secret"]     = GATEWAY_SECRET;
     JsonArray dataArray = doc["data"].to<JsonArray>();
 
     for (uint8_t i = 0; i < count; i++) {
@@ -79,38 +127,24 @@ bool http_sendBatch(const BufferedPacket* packets, uint8_t count) {
         item["rssi"]    = packets[i].rssi;
     }
 
-    // Serialize JSON → String
-    String jsonPayload;
-    serializeJson(doc, jsonPayload);
+    LOG_INFO("HTTP", "Gửi %d gói tin (%s)", count, auth_hasKey() ? "ký bằng khóa riêng" : "secret chung");
 
-    LOG_INFO("HTTP", "Gửi %d gói tin (%d bytes JSON)", count, jsonPayload.length());
-
-    // Gửi HTTP POST với retry
-    HTTPClient http;
-    WiFiClientSecure client;
-    client.setInsecure(); // Skip cert verify (IoT device, không cần pin cert)
+    // Gửi HTTP POST với retry (mỗi lần ký lại với bộ đếm mới)
     bool success = false;
 
     for (int attempt = 1; attempt <= HTTP_RETRY_COUNT; attempt++) {
-        http.begin(client, cfg_apiUrl);
-        http.addHeader("Content-Type", "application/json");
-        http.setTimeout(API_TIMEOUT_MS);
-
-        int httpCode = http.POST(jsonPayload);
+        String response;
+        int httpCode = postJson(cfg_apiUrl, doc, response);
 
         if (httpCode == 200) {
-            String response = http.getString();
-            LOG_INFO("HTTP", "✅ Gửi OK! Server: %s", response.c_str());
+            LOG_INFO("HTTP", "✅ Gửi OK! Server: %s", loggable(response));
             success = true;
-            http.end();
             break;
         } else {
             LOG_INFO("HTTP", "❌ Lỗi %d (lần %d/%d)", httpCode, attempt, HTTP_RETRY_COUNT);
             if (httpCode > 0) {
-                String response = http.getString();
-                LOG_INFO("HTTP", "  Response: %s", response.c_str());
+                LOG_INFO("HTTP", "  Response: %s", loggable(response));
             }
-            http.end();
 
             if (attempt < HTTP_RETRY_COUNT) {
                 delay(1000 * attempt);  // Exponential-ish backoff
@@ -130,26 +164,14 @@ bool http_sendHeartbeat() {
     char heartbeatUrl[192];
     snprintf(heartbeatUrl, sizeof(heartbeatUrl), "%s/api/v1/telemetry/heartbeat", cfg_serverBase);
 
-    // Minimal JSON payload
+    // Minimal JSON payload (secret/claim hoặc chữ ký do postJson thêm)
     JsonDocument doc;
     doc["gateway_id"] = cfg_gatewayId;
-    doc["secret"]     = GATEWAY_SECRET;
-
-    String jsonPayload;
-    serializeJson(doc, jsonPayload);
 
     LOG_INFO("HTTP", "Heartbeat → %s", heartbeatUrl);
 
-    HTTPClient http;
-    WiFiClientSecure client;
-    client.setInsecure();
-
-    http.begin(client, heartbeatUrl);
-    http.addHeader("Content-Type", "application/json");
-    http.setTimeout(API_TIMEOUT_MS);
-
-    int httpCode = http.POST(jsonPayload);
-    http.end();
+    String response;
+    int httpCode = postJson(heartbeatUrl, doc, response);
 
     if (httpCode == 200) {
         LOG_INFO("HTTP", "✅ Heartbeat OK");

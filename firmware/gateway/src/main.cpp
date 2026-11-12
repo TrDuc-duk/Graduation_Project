@@ -17,6 +17,7 @@
 #include "drivers/oled_display.h"
 
 // Network
+#include "net/device_auth.h"
 #include "net/http_client.h"
 
 // =============================================================================
@@ -144,6 +145,7 @@ void setup() {
 
     // ── 1. Đọc cấu hình từ NVS ──
     nvs_loadConfig();
+    auth_init();  // mã nhận khóa, khóa riêng, bộ đếm (trước provisioning vì đăng ký cần mã nhận khóa)
 
     // ── 2. Khởi tạo OLED (trước provisioning check) ──
     oled_init();

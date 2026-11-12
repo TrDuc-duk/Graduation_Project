@@ -4,7 +4,7 @@ Backend dev chạy tại `http://127.0.0.1:8001`.
 Gateway dùng `https://192.168.0.101:8443`; IP này phải còn được gán cho Ubuntu khi thử.
 Nginx container `aqi-iot-https` chuyển tiếp HTTPS vào backend dev.
 Cấu hình và chứng chỉ tự ký nằm ngoài repo: `~/.local/share/aqi-iot-lan/`.
-Firmware hiện dùng `setInsecure()` nên chấp nhận chứng chỉ tự ký khi thử trong LAN.
+Firmware kiểm chứng chỉ máy chủ bằng `SERVER_CA_PEM` (không còn `setInsecure()`), xem mục Chứng chỉ máy chủ.
 
 ## Chọn firmware
 
@@ -19,12 +19,30 @@ Các bản `datn-main/firmware` được giữ nguyên để tham khảo.
 
 ## Khóa bí mật (`include/secrets.h`)
 
-`SERVER_BASE_URL`, `PROVISION_KEY` và `GATEWAY_SECRET` (chỉ Gateway) nằm trong `include/secrets.h`; file này bị `.gitignore`, không commit.
+`SERVER_BASE_URL`, `PROVISION_KEY`, `GATEWAY_SECRET` (chỉ Gateway) và `SERVER_CA_PEM` nằm trong `include/secrets.h`; file này bị `.gitignore`, không commit. Node gửi `PROVISION_KEY` qua header `X-Provision-Key` khi lấy danh sách Gateway, không đặt trên URL.
 Trước khi build lần đầu, chép mẫu rồi điền giá trị khớp `PROVISION_KEY`, `GATEWAY_SECRETS` trong `docker/.env`:
 
 ```bash
 cp firmware/gateway-30pin/include/secrets.example.h firmware/gateway-30pin/include/secrets.h
 ```
+
+## Chứng chỉ máy chủ (`SERVER_CA_PEM`)
+
+Mọi bản firmware bắt buộc có `SERVER_CA_PEM` trong `include/secrets.h`; thiếu thì build báo `#error`.
+
+- Có domain (Let's Encrypt): dán ISRG Root X1.
+- Demo LAN (chứng chỉ tự ký): dán chính chứng chỉ của server (`docker compose exec certbot cat /certs/fullchain.pem`, hoặc `~/.local/share/aqi-iot-lan/cert.pem` khi thử bằng container `aqi-iot-https`).
+- **Tên máy chủ phải khớp SAN dạng `DNS:`.** mbedtls 2.28 trong firmware chỉ so tên với mục `DNS:` của SAN, không so mục `IP:`. Gọi server bằng IP thì SAN cần cả `IP:192.168.0.101` (cho trình duyệt) lẫn `DNS:192.168.0.101` (cho firmware), vd `TLS_SELF_SIGNED_SAN=IP:192.168.0.101,DNS:192.168.0.101`. Chứng chỉ `aqi-iot-lan` hiện chỉ có `IP:192.168.0.101`, phải tạo lại trước khi nạp firmware mới.
+- Chứng chỉ có hạn dùng; đổi chứng chỉ tự ký thì phải nạp lại firmware với PEM mới.
+
+## Khóa riêng của Gateway
+
+- Lần đầu khởi động, Gateway tự sinh mã nhận khóa (32 byte ngẫu nhiên) lưu NVS và gửi kèm lúc đăng ký.
+- Sau khi Admin duyệt, Gateway nhận `device_key` trong response kế tiếp; từ đó ký mọi request bằng HMAC-SHA256 kèm bộ đếm tăng dần (lưu NVS theo khối 100) và không gửi `GATEWAY_SECRET` nữa.
+- Gateway đã đăng ký từ trước: nạp firmware mới, rồi Admin bấm **Cấp khóa** ở trang chi tiết Gateway trong vòng 30 phút Gateway gửi heartbeat/telemetry.
+- Admin bấm **Cấp lại khóa**: server trả `KEY_ROTATED`, Gateway bỏ khóa cũ và tự lấy khóa mới ở lần gửi sau.
+- Factory reset (giữ BOOT 5 giây) xóa luôn mã nhận khóa và khóa riêng; đăng ký lại ra Gateway mới.
+- Serial không in khóa; response có `device_key` chỉ in "(có khóa riêng, không in)".
 
 ## Kiểm tra server
 

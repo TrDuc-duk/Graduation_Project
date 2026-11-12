@@ -8,9 +8,10 @@ trap 'exit 0' TERM
 
 # Chứng chỉ tự ký có SAN (DNS của DOMAIN hoặc aqi.local, thêm TLS_SELF_SIGNED_SAN, vd "IP:192.168.1.10") để
 # firmware nạp đúng chứng chỉ này làm SERVER_CA_PEM và kiểm được tên máy chủ (không còn setInsecure).
+# mbedtls 2.28 của firmware chỉ so tên với mục DNS:, nên gọi bằng IP thì đặt "IP:192.168.1.10,DNS:192.168.1.10".
 # Đổi SAN thì xóa /certs/fullchain.pem trong volume certs rồi khởi động lại container này.
 if [ ! -f /certs/fullchain.pem ]; then
-  SAN="DNS:${DOMAIN:-aqi.local}${TLS_SELF_SIGNED_SAN:+,$TLS_SELF_SIGNED_SAN}"
+  SAN="DNS:${DOMAIN:-aqi.local}${TLS_SELF_SIGNED_SAN:+,$TLS_SELF_SIGNED_SAN}"   # gọi bằng IP: thêm cả IP:x và DNS:x
   openssl req -x509 -nodes -newkey rsa:2048 -days 3650 -subj "/CN=${DOMAIN:-aqi.local}" \
     -addext "subjectAltName=$SAN" -keyout /certs/privkey.pem -out /certs/fullchain.pem
 fi

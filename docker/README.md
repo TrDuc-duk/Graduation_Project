@@ -35,7 +35,7 @@ Mọi bí mật chỉ nằm trong `docker/.env` (và `backend/.env` khi chạy b
 | `GATEWAY_SECRETS` | Có | Khóa Gateway gửi telemetry, nhiều khóa cách nhau bằng dấu phẩy khi xoay khóa; khớp `firmware/*/include/secrets.h` |
 | `PROVISION_KEY` | Có | Khóa cổng cấu hình Gateway/node (`/provision/*`); firmware gửi qua body hoặc header `X-Provision-Key`, không qua URL |
 | `GATEWAY_KEY_MASTER` | Nên có | Khóa gốc (≥ 32 byte, `openssl rand -hex 32`) sinh khóa riêng từng Gateway. Để trống thì mọi Gateway dùng `GATEWAY_SECRETS` như cũ. Đổi giá trị này làm mọi khóa riêng đã cấp mất hiệu lực (phải bấm "Cấp lại khóa" từng Gateway) |
-| `TLS_SELF_SIGNED_SAN` | Không | SAN thêm cho chứng chỉ tự ký khi demo LAN, vd `IP:192.168.1.10` |
+| `TLS_SELF_SIGNED_SAN` | Không | SAN thêm cho chứng chỉ tự ký khi demo LAN, vd `IP:192.168.1.10,DNS:192.168.1.10` (firmware chỉ so mục `DNS:`) |
 | `ADMIN_USERNAME`, `ADMIN_PASSWORD` | Khi tạo admin | Chỉ `scripts.create_admin` đọc; mật khẩu ≥ 10 ký tự |
 | `DOMAIN`, `LETSENCRYPT_EMAIL`, `PUBLIC_BASE_URL` | VPS | Chứng chỉ Let's Encrypt và địa chỉ công khai; để trống `DOMAIN` khi demo LAN |
 | `ASSISTANT_TOKEN` | Không | Token của `xiaozhi-bridge` cho `/api/v1/assistant`; trống = tắt API trợ lý |
@@ -82,7 +82,7 @@ docker compose run --rm nginx nginx -t                        # kiểm tra cấu
 
 - `create_admin` không in mật khẩu, tài khoản đã có thì không đổi gì (chạy lại an toàn). Có thể xóa `ADMIN_PASSWORD` khỏi `.env` sau khi tạo.
 - DNS của `DOMAIN` phải trỏ về VPS trước khi chạy. Certbot tự thử lại mỗi 5 phút đến khi xin được chứng chỉ, trong lúc đó Nginx dùng chứng chỉ tự ký.
-- Demo trong mạng LAN không có domain: để `DOMAIN` trống, hệ thống dùng chứng chỉ tự ký có SAN `DNS:aqi.local` cộng `TLS_SELF_SIGNED_SAN` (vd `IP:192.168.1.10`, đúng địa chỉ firmware gọi). Firmware kiểm chứng chỉ: chép nội dung `fullchain.pem` (`docker compose exec certbot cat /certs/fullchain.pem`) vào `SERVER_CA_PEM` của `secrets.h`; có domain thì dùng ISRG Root X1 của Let's Encrypt. Đổi SAN thì xóa `/certs/fullchain.pem` trong volume `certs` rồi khởi động lại `certbot`.
+- Demo trong mạng LAN không có domain: để `DOMAIN` trống, hệ thống dùng chứng chỉ tự ký có SAN `DNS:aqi.local` cộng `TLS_SELF_SIGNED_SAN` (vd `IP:192.168.1.10,DNS:192.168.1.10`, đúng địa chỉ firmware gọi; firmware chỉ so tên với mục `DNS:` nên gọi bằng IP thì cần cả mục `DNS:<ip>`). Firmware kiểm chứng chỉ: chép nội dung `fullchain.pem` (`docker compose exec certbot cat /certs/fullchain.pem`) vào `SERVER_CA_PEM` của `secrets.h`; có domain thì dùng ISRG Root X1 của Let's Encrypt. Đổi SAN thì xóa `/certs/fullchain.pem` trong volume `certs` rồi khởi động lại `certbot`.
 - `api` chỉ dùng tài khoản `aqi_app`; tài khoản `aqi_migrator` chỉ có trong service `migrate` (chạy `alembic upgrade head` một lần rồi thoát, `api` chờ nó xong mới khởi động).
 - Firmware gửi tới địa chỉ đã nạp sẵn; mở Serial Monitor (115200 baud) lúc Gateway khởi động, xem dòng `API Server`.
 

@@ -11,6 +11,7 @@
 #include "config.h"
 #include "common/debug.h"
 #include "core/nvs_config.h"
+#include "net/tls.h"
 
 // =============================================================================
 //  CAPTIVE PORTAL IMPLEMENTATION — Sensor Node
@@ -117,13 +118,15 @@ static void handleGateways() {
     cachedPass = wifiPass ? wifiPass : "";
 
     // Fetch danh sách gateway từ server (dùng SERVER_BASE_URL cấu hình cứng)
-    String apiUrl = String(SERVER_BASE_URL) + "/api/v1/provision/gateways?provision_key=" + String(PROVISION_KEY);
+    // Provision key gửi qua header, không đặt trên URL (URL bị ghi vào log máy chủ và Serial)
+    String apiUrl = String(SERVER_BASE_URL) + "/api/v1/provision/gateways";
     LOG_INFO("Portal", "Fetch gateways: %s", apiUrl.c_str());
 
     HTTPClient http;
     WiFiClientSecure secureClient;
-    secureClient.setInsecure(); // Skip cert verify (provisioning chỉ chạy 1 lần)
+    tls_configure(secureClient);  // kiểm chứng chỉ máy chủ trước khi gửi provision key
     http.begin(secureClient, apiUrl);
+    http.addHeader("X-Provision-Key", PROVISION_KEY);
     http.setTimeout(10000);
 
     int httpCode = http.GET();
@@ -186,7 +189,7 @@ static void handleSave() {
 
     HTTPClient http;
     WiFiClientSecure secureClient;
-    secureClient.setInsecure();
+    tls_configure(secureClient);
     http.begin(secureClient, apiUrl);
     http.addHeader("Content-Type", "application/json");
     http.setTimeout(10000);

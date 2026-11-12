@@ -5,6 +5,8 @@
 #include <DNSServer.h>
 #include <HTTPClient.h>
 #include <WiFiClientSecure.h>
+#include "net/device_auth.h"
+#include "net/tls.h"
 #include <ArduinoJson.h>
 
 #include "portal_html.h"
@@ -123,13 +125,14 @@ static void handleSave() {
 
     HTTPClient http;
     WiFiClientSecure secureClient;
-    secureClient.setInsecure();
+    tls_configure(secureClient);  // kiểm chứng chỉ máy chủ trước khi gửi provision key
     http.begin(secureClient, apiUrl);
     http.addHeader("Content-Type", "application/json");
     http.setTimeout(10000);
 
     JsonDocument reqDoc;
     reqDoc["provision_key"] = PROVISION_KEY;
+    reqDoc["claim_token"]   = auth_claim();   // để server giao khóa riêng sau khi Admin duyệt
     reqDoc["name"]          = gwName;
     if (gwLocation && strlen(gwLocation) > 0) {
         reqDoc["location_desc"] = gwLocation;
