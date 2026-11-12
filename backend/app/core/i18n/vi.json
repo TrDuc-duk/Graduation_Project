@@ -68,6 +68,8 @@
     "NODE_IN_USE": "Node còn được dữ liệu khác tham chiếu (vd lịch sử chạy dự báo) nên không xóa hẳn được; hãy ngưng hoạt động.",
     "GATEWAY_NOT_PENDING": "Gateway không ở trạng thái chờ duyệt hoặc tạm dừng.",
     "GATEWAY_RETIRED": "Gateway đã ngưng hoạt động.",
+    "GATEWAY_NOT_ACTIVE": "Chỉ cấp khóa cho Gateway đang hoạt động (đã duyệt).",
+    "KEY_MASTER_NOT_SET": "Máy chủ chưa đặt GATEWAY_KEY_MASTER trong .env nên chưa cấp được khóa riêng.",
     "BATCH_NOT_FOUND": "Không tìm thấy batch (nhật ký chỉ giữ 14 ngày).",
     "OUTBOX_NOT_FAILED": "Chỉ chạy lại được sự kiện outbox đang lỗi (failed) và còn tồn tại.",
     "NODE_NOT_ACTIVE": "Node không ở trạng thái hoạt động.",

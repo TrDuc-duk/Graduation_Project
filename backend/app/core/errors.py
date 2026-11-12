@@ -34,10 +34,11 @@ class AppError(Exception):
 class DeviceError(Exception):
     """Lỗi ở cổng thiết bị. Giữ dạng firmware đã quen: {"success": false, "error": "..."}."""
 
-    def __init__(self, http_status: int, message: str):
+    def __init__(self, http_status: int, message: str, code: str | None = None):
         super().__init__(message)
         self.http_status = http_status
         self.message = message
+        self.code = code  # mã máy đọc cho firmware mới (vd KEY_ROTATED); firmware cũ chỉ đọc success/error
 
 
 class AssistantError(Exception):
@@ -51,9 +52,10 @@ class AssistantError(Exception):
         self.extra = extra  # thông tin thêm, vd danh sách trạm để chatbot hỏi lại
 
 
-def device_error_response(http_status: int, message: str) -> JSONResponse:
-    """Tạo response lỗi theo dạng firmware."""
-    return JSONResponse({"success": False, "error": message}, status_code=http_status)
+def device_error_response(http_status: int, message: str, code: str | None = None) -> JSONResponse:
+    """Tạo response lỗi theo dạng firmware (thêm `code` khi có)."""
+    body = {"success": False, "error": message} | ({"code": code} if code else {})
+    return JSONResponse(body, status_code=http_status)
 
 
 def register_error_handlers(app: FastAPI) -> None:
@@ -78,7 +80,7 @@ def register_error_handlers(app: FastAPI) -> None:
 
     @app.exception_handler(DeviceError)
     async def _device_error(_: Request, exc: DeviceError) -> JSONResponse:
-        return device_error_response(exc.http_status, exc.message)
+        return device_error_response(exc.http_status, exc.message, exc.code)
 
     @app.exception_handler(AssistantError)
     async def _assistant_error(_: Request, exc: AssistantError) -> JSONResponse:

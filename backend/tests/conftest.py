@@ -20,6 +20,7 @@ os.environ.setdefault("SCHEDULER_ENABLED", "false")  # test tự gọi job, khô
 os.environ.setdefault("ENABLE_DEV_ENDPOINTS", "true")  # test cả API dev
 os.environ["GATEWAY_SECRETS"] = SECRET  # chỉ dùng khóa giả của fixture, không đọc khóa thiết bị thật từ .env
 os.environ["PROVISION_KEY"] = PROVISION_KEY
+os.environ["GATEWAY_KEY_MASTER"] = "test-gateway-key-master-0123456789abcdef"  # khóa gốc giả (≥ 32 byte) cho test
 os.environ["ASSISTANT_TOKEN"] = "test-assistant-token"  # bật API trợ lý với token cố định của test
 os.environ["JWT_SECRET"] = "test-jwt-secret-0123456789abcdef0123456789abcdef"  # khóa cố định (≥ 32 byte) cho test
 os.environ["TELEGRAM_BOT_TOKEN"] = ""  # không bao giờ gửi Telegram thật khi test; test bật kênh bằng token giả

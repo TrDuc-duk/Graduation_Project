@@ -1,11 +1,12 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Check, Pause, Pencil, PowerOff } from "lucide-react";
+import { Check, KeyRound, Pause, Pencil, PowerOff } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router";
 import { ApiError } from "@/api/client";
 import { adminKeys, adminRequest } from "@/admin/api/client";
 import { qs, useAdminQuery } from "@/admin/api/hooks";
-import type { AdminGateway, Batch, GatewayNode, Page } from "@/admin/api/types";
+import type { AdminGateway, Batch, GatewayKey, GatewayNode, Page } from "@/admin/api/types";
+import { hasRole, useAuth } from "@/admin/auth/store";
 import { ConfirmAction, KeyValues, NativeSelect, Pagination, StatusBadge } from "@/admin/components/common";
 import { type LatLng, LocationPicker } from "@/admin/components/LocationPicker";
 import { AdminPageHeader, DataPanel, EmptyPanel, ErrorPanel, LoadingRows, Notice } from "@/admin/components/states";
@@ -144,6 +145,8 @@ export function GatewayDetailPage() {
           </CardContent>
         </Card>
       </div>
+      <DeviceKeyCard gw={gw} pending={write.isPending}
+                     onIssue={() => write.mutate({ path: `/admin/gateways/${gw.id}/key`, done: `Đã cấp khóa cho ${gw.id}.` })} />
       <DataPanel title="Batch gần đây" className="tw:mt-4">
         {batches.data?.items.length === 0 && <EmptyPanel title="Chưa có batch nào">Nhật ký giữ 14 ngày.</EmptyPanel>}
         {batches.data && batches.data.items.length > 0 && (
@@ -163,6 +166,59 @@ export function GatewayDetailPage() {
         )}
       </DataPanel>
     </>
+  );
+}
+
+/** Một câu mô tả Gateway đang xác thực bằng gì và đang chờ bước nào của việc cấp khóa riêng. */
+export function keyStatus(key: GatewayKey): string {
+  if (key.confirmed_at) return "Đang dùng khóa riêng; secret chung bị từ chối với Gateway này.";
+  if (key.version > 0 && key.delivered_at) return "Đã giao khóa, chờ request ký đầu tiên (đến lúc đó vẫn nhận secret chung).";
+  if (key.version > 0 && key.has_claim) return `Đã cấp khóa phiên bản ${key.version}, chờ Gateway lấy khóa ở lần gửi kế tiếp.`;
+  if (key.version > 0 && key.claim_window_until) {
+    return `Đang chờ Gateway gửi mã nhận khóa (hết hạn ${formatDateTime(key.claim_window_until)}). Gateway cần firmware mới.`;
+  }
+  if (key.version > 0) return "Cửa sổ nhận mã đã hết hạn mà Gateway chưa gửi mã; bấm Cấp lại khóa để mở lại.";
+  if (!key.master_ready) return "Máy chủ chưa đặt GATEWAY_KEY_MASTER: mọi Gateway dùng secret chung.";
+  return "Chưa cấp khóa riêng; Gateway đang dùng secret chung.";
+}
+
+/** Khóa riêng (HMAC + bộ đếm): trạng thái các bước và nút cấp/cấp lại khóa (chỉ admin, Gateway đang hoạt động). */
+function DeviceKeyCard({ gw, pending, onIssue }: { gw: AdminGateway; pending: boolean; onIssue: () => void }) {
+  const user = useAuth((st) => st.user);
+  const { key } = gw;
+  const canIssue = hasRole(user, ["admin"]) && gw.status === "active" && key.master_ready;
+  const reissue = key.version > 0;
+  return (
+    <Card className="tw:mt-4">
+      <CardHeader className="tw:flex tw:flex-wrap tw:items-start tw:justify-between tw:gap-3">
+        <div className="tw:min-w-0">
+          <CardTitle>Khóa thiết bị</CardTitle>
+          <p className="tw:mt-1 tw:text-sm tw:text-muted-foreground" data-testid="key-status">{keyStatus(key)}</p>
+        </div>
+        {canIssue && (
+          <ConfirmAction
+            trigger={<Button variant="outline" size="sm" disabled={pending}><KeyRound aria-hidden="true" /> {reissue ? "Cấp lại khóa" : "Cấp khóa"}</Button>}
+            title={`${reissue ? "Cấp lại khóa" : "Cấp khóa"} cho ${gw.id}?`}
+            description={reissue
+              ? "Khóa cũ hết hiệu lực ngay; Gateway tự lấy khóa mới bằng mã nhận khóa ở lần gửi kế tiếp."
+              : key.has_claim
+                ? "Gateway lấy khóa bằng mã nhận khóa đã gửi lúc đăng ký."
+                : "Mở cửa sổ 30 phút: mã nhận khóa đầu tiên Gateway này gửi lên sẽ được ghi nhận. Chỉ làm khi Gateway đã nạp firmware mới."}
+            confirmLabel={reissue ? "Cấp lại khóa" : "Cấp khóa"}
+            onConfirm={onIssue}
+          />
+        )}
+      </CardHeader>
+      <CardContent>
+        <KeyValues items={[
+          ["Phiên bản khóa", key.version === 0 ? "Chưa cấp" : key.version],
+          ["Mã nhận khóa", key.has_claim ? `Đã có${key.claimed_at ? ` · nhận lúc ${formatDateTime(key.claimed_at)}` : ""}${key.claimed_ip ? ` từ ${key.claimed_ip}` : ""}` : "Chưa có"],
+          ["Giao khóa lúc", formatDateTime(key.delivered_at)],
+          ["Dùng khóa từ", formatDateTime(key.confirmed_at)],
+          ["Bộ đếm gần nhất", key.counter.toLocaleString("vi-VN")],
+        ]} />
+      </CardContent>
+    </Card>
   );
 }
 

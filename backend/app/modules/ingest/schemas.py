@@ -47,6 +47,8 @@ class ProvisionGatewayIn(BaseModel):
 
     name: str = Field(min_length=1, max_length=100)
     location_desc: str | None = Field(default=None, max_length=255)
+    # Firmware mới tự sinh 32 byte ngẫu nhiên (hex) để sau này nhận khóa riêng (devices.keys); firmware cũ không gửi
+    claim_token: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
 
 
 class ProvisionNodeIn(BaseModel):

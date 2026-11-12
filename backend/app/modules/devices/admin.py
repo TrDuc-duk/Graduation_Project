@@ -15,7 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core import outbox, settings_store
 from app.core.locks import address_key, node_address_locks
 from app.modules.audit import service as audit
-from app.modules.devices import repository
+from app.modules.devices import keys, repository
 from app.modules.devices.models import Gateway, LoraNetwork, Node, NodeSensor
 from app.modules.devices.service import new_node
 
@@ -236,6 +236,8 @@ async def approve_gateway(
         gateway.geom = _point(lat, lng)
         fields = {**fields, "lat": lat, "lng": lng}
     gateway.status, gateway.approved_at, gateway.approved_by = "active", now, who.user_id
+    if keys.enable_on_approve(gateway):  # đã có claim lúc đăng ký: Gateway lấy khóa ở request kế tiếp
+        fields = {**fields, "key_version": 1}
     await session.flush()
     await outbox.publish(
         session, "gateway_approved", {"gateway_id": gateway.id, "approved_at": now.isoformat()},
@@ -243,6 +245,19 @@ async def approve_gateway(
     )  # fmt: skip
     await _audit(session, who, "gateway.approve", gateway.id, {"status": {"old": old, "new": "active"}, **fields},
                  entity_type="gateway")  # fmt: skip
+    return gateway
+
+
+async def issue_gateway_key(session: AsyncSession, who: Who, gateway_id: str, now: datetime) -> Gateway:
+    """Cấp/cấp lại khóa riêng cho Gateway đang hoạt động (cần GATEWAY_KEY_MASTER), ghi audit."""
+    gateway, _, _ = await _lock_gateway(session, gateway_id)
+    if not keys.master_ready():
+        raise DeviceRuleError("KEY_MASTER_NOT_SET", 409)
+    if gateway.status != "active":
+        raise DeviceRuleError("GATEWAY_NOT_ACTIVE", 409, status=gateway.status)
+    changes = keys.issue(gateway, now)
+    await session.flush()
+    await _audit(session, who, "gateway.key_issue", gateway.id, changes, entity_type="gateway")
     return gateway
 
 

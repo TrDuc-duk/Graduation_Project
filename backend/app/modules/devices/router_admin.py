@@ -15,7 +15,7 @@ from app.core.db import run_in_transaction
 from app.core.errors import AppError
 from app.core.i18n import t
 from app.modules.auth.deps import AdminOnly, CurrentActor, lang_of
-from app.modules.devices import admin, service
+from app.modules.devices import admin, keys, service
 from app.modules.devices.admin import DeviceRuleError, Who
 from app.modules.devices.models import Gateway, LoraNetwork, Node, NodeSensor
 from app.modules.devices.schemas import (
@@ -241,6 +241,18 @@ async def retire_gateway(gateway_id: GatewayId, actor: CurrentActor, request: Re
     return gateway_out(row.Gateway, row.lat, row.lng)
 
 
+@router.post("/gateways/{gateway_id}/key")
+async def issue_gateway_key(gateway_id: GatewayId, actor: AdminOnly, request: Request) -> dict:
+    """Cấp/cấp lại khóa riêng (chỉ admin): tăng phiên bản; Gateway chưa có claim thì mở cửa sổ nhận mã 30 phút."""
+
+    async def work(s):
+        await admin.issue_gateway_key(s, _who(actor), gateway_id, timeutil.now())
+        return await admin.gateway_row(s, gateway_id)
+
+    row = await _run(request, work)
+    return gateway_out(row.Gateway, row.lat, row.lng)
+
+
 @router.get("/gateways/{gateway_id}/nodes")
 async def gateway_nodes(gateway_id: GatewayId, _: CurrentActor, request: Request) -> list[dict]:
     """Các node Gateway này từng chuyển tiếp (node_gateway_links)."""
@@ -308,6 +320,13 @@ def gateway_out(g: Gateway, lat: float | None, lng: float | None) -> dict:
         "last_heartbeat_at": _t(g.last_heartbeat_at), "last_telemetry_at": _t(g.last_telemetry_at),
         "telemetry_rejected_since": _t(g.telemetry_rejected_since), "last_ip": str(g.last_ip) if g.last_ip else None,
         "approved_at": _t(g.approved_at), "first_data_at": _t(g.first_data_at), "retired_at": _t(g.retired_at),
+        "key": {  # khóa riêng (devices.keys): không bao giờ trả khóa hay hash claim
+            "version": g.key_version, "has_claim": g.key_claim_hash is not None,
+            "claim_window_until": _t(g.key_claim_window_until), "claimed_at": _t(g.key_claimed_at),
+            "claimed_ip": str(g.key_claimed_ip) if g.key_claimed_ip else None,
+            "delivered_at": _t(g.key_delivered_at), "confirmed_at": _t(g.key_confirmed_at), "counter": g.auth_counter,
+            "master_ready": keys.master_ready(),
+        },
     }  # fmt: skip
 
 

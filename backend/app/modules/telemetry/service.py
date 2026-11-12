@@ -10,7 +10,7 @@ from app.modules.telemetry import repository
 from app.modules.telemetry.models import Measurement
 
 # Không bao giờ lưu secret của thiết bị vào log (backend_design 14.4)
-SECRET_FIELDS = ("secret", "provision_key")
+SECRET_FIELDS = ("secret", "provision_key", "claim_token")
 
 
 def strip_secrets(body: dict | None) -> dict | None:

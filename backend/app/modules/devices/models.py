@@ -48,6 +48,15 @@ class Gateway(Base):
     first_data_at: Mapped[datetime | None]
     retired_at: Mapped[datetime | None]
     created_at: Mapped[datetime] = mapped_column(**DB_DEFAULT)
+    # Khóa riêng (devices.keys): phiên bản 0 = chưa cấp, chỉ giữ hash claim, không giữ khóa
+    key_version: Mapped[int] = mapped_column(Integer, **DB_DEFAULT)
+    key_claim_hash: Mapped[bytes | None]
+    key_claim_window_until: Mapped[datetime | None]
+    key_claimed_at: Mapped[datetime | None]
+    key_claimed_ip: Mapped[str | None] = mapped_column(INET)
+    key_delivered_at: Mapped[datetime | None]
+    key_confirmed_at: Mapped[datetime | None]
+    auth_counter: Mapped[int] = mapped_column(BigInteger, **DB_DEFAULT)
 
 
 class Node(Base):

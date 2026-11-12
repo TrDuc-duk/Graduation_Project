@@ -27,17 +27,28 @@ services:
     logging: *logging
     restart: unless-stopped
 
+  # Chạy migration một lần rồi thoát. Tài khoản aqi_migrator (quyền sửa schema) chỉ có ở đây; api chỉ dùng aqi_app.
+  migrate:
+    build: {context: .., dockerfile: backend/Dockerfile}
+    command: ["alembic", "upgrade", "head"]
+    environment:
+      MIGRATION_DATABASE_URL: postgresql+psycopg://aqi_migrator:${DB_MIGRATOR_PASSWORD}@db:5432/aqi
+    depends_on:
+      db: {condition: service_healthy}
+    logging: *logging
+    restart: "no"
+
   # Backend FastAPI: một tiến trình chạy cả API và job nền (APP_ROLE=all). Chỉ Nginx và xiaozhi-bridge gọi tới.
   api:
     build: {context: .., dockerfile: backend/Dockerfile}
     environment:
       APP_ROLE: all
       DATABASE_URL: postgresql+psycopg://aqi_app:${DB_APP_PASSWORD}@db:5432/aqi
-      MIGRATION_DATABASE_URL: postgresql+psycopg://aqi_migrator:${DB_MIGRATOR_PASSWORD}@db:5432/aqi
       MODEL_DIR: /models/xgb
       JWT_SECRET: ${JWT_SECRET:?Thiếu JWT_SECRET trong .env}
       GATEWAY_SECRETS: ${GATEWAY_SECRETS:?Thiếu GATEWAY_SECRETS trong .env}
       PROVISION_KEY: ${PROVISION_KEY:?Thiếu PROVISION_KEY trong .env}
+      GATEWAY_KEY_MASTER: ${GATEWAY_KEY_MASTER:-}   # khóa gốc sinh khóa riêng Gateway (openssl rand -hex 32)
       ASSISTANT_TOKEN: ${ASSISTANT_TOKEN:-}
       PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-}
       WEATHER_API_KEY: ${WEATHER_API_KEY:-}
@@ -49,6 +60,7 @@ services:
       - ../models/xgb:/models/xgb:ro      # mỗi phiên bản model một thư mục con (backend_design 8.1)
     depends_on:
       db: {condition: service_healthy}
+      migrate: {condition: service_completed_successfully}
     mem_limit: 1g
     logging: *logging
     restart: unless-stopped
@@ -60,6 +72,7 @@ services:
     environment:
       DOMAIN: ${DOMAIN:-}
       LETSENCRYPT_EMAIL: ${LETSENCRYPT_EMAIL:-}
+      TLS_SELF_SIGNED_SAN: ${TLS_SELF_SIGNED_SAN:-}   # SAN thêm cho chứng chỉ tự ký, vd IP:192.168.1.10
     volumes:
       - ./certbot/run.sh:/run.sh:ro
       - certs:/certs

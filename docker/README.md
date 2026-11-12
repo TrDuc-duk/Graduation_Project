@@ -33,7 +33,9 @@ Mọi bí mật chỉ nằm trong `docker/.env` (và `backend/.env` khi chạy b
 | `DB_SUPERUSER_PASSWORD`, `DB_MIGRATOR_PASSWORD`, `DB_APP_PASSWORD` | Có | Mật khẩu `postgres`, `aqi_migrator` (migration), `aqi_app` (ứng dụng) |
 | `JWT_SECRET` | Có | Ký access token và dẫn xuất khóa refresh (HKDF); đổi giá trị thì mọi phiên đăng nhập mất hiệu lực |
 | `GATEWAY_SECRETS` | Có | Khóa Gateway gửi telemetry, nhiều khóa cách nhau bằng dấu phẩy khi xoay khóa; khớp `firmware/*/include/secrets.h` |
-| `PROVISION_KEY` | Có | Khóa cổng cấu hình Gateway/node (`/provision/*`) |
+| `PROVISION_KEY` | Có | Khóa cổng cấu hình Gateway/node (`/provision/*`); firmware gửi qua body hoặc header `X-Provision-Key`, không qua URL |
+| `GATEWAY_KEY_MASTER` | Nên có | Khóa gốc (≥ 32 byte, `openssl rand -hex 32`) sinh khóa riêng từng Gateway. Để trống thì mọi Gateway dùng `GATEWAY_SECRETS` như cũ. Đổi giá trị này làm mọi khóa riêng đã cấp mất hiệu lực (phải bấm "Cấp lại khóa" từng Gateway) |
+| `TLS_SELF_SIGNED_SAN` | Không | SAN thêm cho chứng chỉ tự ký khi demo LAN, vd `IP:192.168.1.10` |
 | `ADMIN_USERNAME`, `ADMIN_PASSWORD` | Khi tạo admin | Chỉ `scripts.create_admin` đọc; mật khẩu ≥ 10 ký tự |
 | `DOMAIN`, `LETSENCRYPT_EMAIL`, `PUBLIC_BASE_URL` | VPS | Chứng chỉ Let's Encrypt và địa chỉ công khai; để trống `DOMAIN` khi demo LAN |
 | `ASSISTANT_TOKEN` | Không | Token của `xiaozhi-bridge` cho `/api/v1/assistant`; trống = tắt API trợ lý |
@@ -71,7 +73,7 @@ nano docker/.env                            # điền DOMAIN, LETSENCRYPT_EMAIL,
 
 cd docker
 docker compose up -d db                                       # lần đầu tự chạy db/100_aqi_roles.sh
-docker compose run --rm api alembic upgrade head              # tạo bảng (dùng MIGRATION_DATABASE_URL)
+docker compose run --rm migrate                              # tạo bảng (chỉ service migrate có MIGRATION_DATABASE_URL)
 set -a && . ./.env && set +a                                 # nạp ADMIN_USERNAME/ADMIN_PASSWORD vào shell
 docker compose run --rm -e ADMIN_USERNAME -e ADMIN_PASSWORD api python -m scripts.create_admin
 docker compose up -d --build
@@ -80,7 +82,8 @@ docker compose run --rm nginx nginx -t                        # kiểm tra cấu
 
 - `create_admin` không in mật khẩu, tài khoản đã có thì không đổi gì (chạy lại an toàn). Có thể xóa `ADMIN_PASSWORD` khỏi `.env` sau khi tạo.
 - DNS của `DOMAIN` phải trỏ về VPS trước khi chạy. Certbot tự thử lại mỗi 5 phút đến khi xin được chứng chỉ, trong lúc đó Nginx dùng chứng chỉ tự ký.
-- Demo trong mạng LAN không có domain: để `DOMAIN` trống, hệ thống dùng chứng chỉ tự ký (firmware dùng `setInsecure()` nên vẫn gửi được).
+- Demo trong mạng LAN không có domain: để `DOMAIN` trống, hệ thống dùng chứng chỉ tự ký có SAN `DNS:aqi.local` cộng `TLS_SELF_SIGNED_SAN` (vd `IP:192.168.1.10`, đúng địa chỉ firmware gọi). Firmware kiểm chứng chỉ: chép nội dung `fullchain.pem` (`docker compose exec certbot cat /certs/fullchain.pem`) vào `SERVER_CA_PEM` của `secrets.h`; có domain thì dùng ISRG Root X1 của Let's Encrypt. Đổi SAN thì xóa `/certs/fullchain.pem` trong volume `certs` rồi khởi động lại `certbot`.
+- `api` chỉ dùng tài khoản `aqi_app`; tài khoản `aqi_migrator` chỉ có trong service `migrate` (chạy `alembic upgrade head` một lần rồi thoát, `api` chờ nó xong mới khởi động).
 - Firmware gửi tới địa chỉ đã nạp sẵn; mở Serial Monitor (115200 baud) lúc Gateway khởi động, xem dòng `API Server`.
 
 ## Cập nhật phiên bản mới
@@ -88,8 +91,7 @@ docker compose run --rm nginx nginx -t                        # kiểm tra cấu
 ```bash
 cd /opt/aqi && git pull
 cd docker
-docker compose run --rm api alembic upgrade head
-docker compose up -d --build && docker image prune -f
+docker compose up -d --build && docker image prune -f        # service migrate tự chạy migration trước api
 ```
 
 Sửa cấu hình Nginx thì không cần build lại: `docker compose exec nginx nginx -t && docker compose exec nginx nginx -s reload`.
@@ -103,7 +105,7 @@ cp -n docker/.env.example docker/.env
 cd docker
 docker compose -f docker-compose.dev.yml up -d --wait db
 docker compose -f docker-compose.dev.yml build api
-docker compose -f docker-compose.dev.yml run --rm api alembic upgrade head
+docker compose -f docker-compose.dev.yml run --rm migrate
 docker compose -f docker-compose.dev.yml up -d --build --wait api frontend
 ```
 
@@ -177,7 +179,7 @@ E2E (Playwright) chạy trên backend test riêng ở cổng 8011, không trỏ 
 # 1. Seed aqi_test (chỉ chấp nhận DB *_test) rồi chạy backend test; giá trị dưới đây chỉ dùng cho test
 cd backend && export PYTHONPATH=.:../ml/ml_xgb MODEL_DIR=../models/xgb SCHEDULER_ENABLED=false \
   GATEWAY_SECRETS=TEST_ONLY_E2E_GATEWAY_KEY PUBLIC_RATE_LIMIT_PER_MIN=100000 LOGIN_RATE_LIMIT_PER_MIN=100000 \
-  REFRESH_RATE_LIMIT_PER_MIN=100000 \
+  REFRESH_RATE_LIMIT_PER_MIN=100000 GATEWAY_KEY_MASTER=TEST_ONLY_GATEWAY_KEY_MASTER_0123456789abcdef \
   E2E_ADMIN_PASSWORD=<mật khẩu test> JWT_SECRET=<chuỗi test ≥ 32 ký tự>   # cùng DATABASE_URL aqi_test như trên
 python -m scripts.e2e_seed && uvicorn app.main:app --host 127.0.0.1 --port 8011
 # 2. Ở terminal khác

@@ -82,6 +82,20 @@ export interface AdminGateway {
   approved_at: string | null;
   first_data_at: string | null;
   retired_at: string | null;
+  key: GatewayKey;
+}
+
+/** Trạng thái khóa riêng của Gateway (backend không bao giờ trả khóa hay mã nhận khóa). */
+export interface GatewayKey {
+  version: number;
+  has_claim: boolean;
+  claim_window_until: string | null;
+  claimed_at: string | null;
+  claimed_ip: string | null;
+  delivered_at: string | null;
+  confirmed_at: string | null;
+  counter: number;
+  master_ready: boolean;
 }
 
 export interface GatewayNode {

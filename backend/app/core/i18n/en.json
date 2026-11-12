@@ -68,6 +68,8 @@
     "NODE_IN_USE": "The node is still referenced (e.g. forecast run history) and cannot be deleted; retire it instead.",
     "GATEWAY_NOT_PENDING": "The gateway is not pending or disabled.",
     "GATEWAY_RETIRED": "The gateway is retired.",
+    "GATEWAY_NOT_ACTIVE": "Keys can only be issued to active (approved) gateways.",
+    "KEY_MASTER_NOT_SET": "GATEWAY_KEY_MASTER is not set in the server .env, so device keys cannot be issued.",
     "BATCH_NOT_FOUND": "Batch not found (the log keeps 14 days).",
     "OUTBOX_NOT_FAILED": "Only an existing failed outbox event can be retried.",
     "NODE_NOT_ACTIVE": "The node is not active.",

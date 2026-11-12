@@ -20,6 +20,8 @@ class Settings(BaseSettings):
     # Danh sách secret Gateway được chấp nhận, cách nhau bằng dấu phẩy (backend_design 14.1)
     gateway_secrets: Annotated[list[str], NoDecode] = []
     provision_key: str
+    # Khóa gốc sinh khóa riêng từng Gateway (HKDF, ≥ 32 byte); để trống thì chưa cấp khóa riêng, chỉ dùng secret chung
+    gateway_key_master: str = ""
     scheduler_enabled: bool = True
     log_level: str = "INFO"
     enable_api_docs: bool = False

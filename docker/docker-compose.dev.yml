@@ -7,6 +7,11 @@ services:
     extends: {file: docker-compose.yml, service: db}
     ports: ["127.0.0.1:5432:5432"]       # mở cho công cụ DB trên máy dev
 
+  migrate:
+    extends: {file: docker-compose.yml, service: migrate}
+    volumes:
+      - ../backend:/app                   # migration mới trong code dev chạy được ngay, không cần build lại
+
   api:
     extends: {file: docker-compose.yml, service: api}
     command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload"]
@@ -19,6 +24,7 @@ services:
       - ../ml/ml_xgb/src:/opt/aqi_ml/src:ro
     depends_on:
       db: {condition: service_healthy}
+      migrate: {condition: service_completed_successfully}
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/readyz', timeout=5)"]
       interval: 10s
