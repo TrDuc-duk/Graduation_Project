@@ -9,6 +9,7 @@ from app.modules.audit.router import router as audit_router
 from app.modules.auth.router import router as auth_router
 from app.modules.auth.router_admin import router as users_admin_router
 from app.modules.dataops.router_admin import router as data_admin_router
+from app.modules.dataops.router_public import router as data_public_router
 from app.modules.dev.router import router as dev_router
 from app.modules.devices.router_admin import router as devices_admin_router
 from app.modules.forecast.router_admin import router as forecast_admin_router
@@ -32,6 +33,7 @@ def include_routers(app: FastAPI) -> None:
     app.include_router(system_router)
     app.include_router(device_router, prefix=API_PREFIX)
     app.include_router(public_router, prefix=API_PREFIX)
+    app.include_router(data_public_router, prefix=API_PREFIX)
     app.include_router(stream_router, prefix=API_PREFIX)
     app.include_router(auth_router, prefix=API_PREFIX)
     app.include_router(audit_router, prefix=API_PREFIX)

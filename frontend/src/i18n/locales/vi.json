@@ -33,15 +33,34 @@
     "closeMenu": "Đóng menu",
     "main": "Điều hướng chính",
     "language": "Ngôn ngữ",
-    "switchTo": "Chuyển sang {{lang}}"
+    "switchTo": "Chuyển sang {{lang}}",
+    "data": "API dữ liệu"
   },
   "live": {
-    "open": { "text": "Trực tiếp", "title": "Đang nhận cập nhật realtime" },
-    "connecting": { "text": "Đang kết nối", "title": "Đang mở kết nối realtime" },
-    "reconnecting": { "text": "Đang kết nối lại", "title": "Mất kết nối realtime, đang thử lại" },
-    "limited": { "text": "Realtime tạm tắt", "title": "Máy chủ đang giới hạn kết nối; dữ liệu làm mới mỗi 60 giây" },
-    "paused": { "text": "Tạm dừng", "title": "Tab ẩn lâu nên đã tạm dừng cập nhật realtime" },
-    "closed": { "text": "Mất kết nối realtime", "title": "Không mở được kết nối realtime; dữ liệu làm mới mỗi 60 giây" }
+    "open": {
+      "text": "Trực tiếp",
+      "title": "Đang nhận cập nhật realtime"
+    },
+    "connecting": {
+      "text": "Đang kết nối",
+      "title": "Đang mở kết nối realtime"
+    },
+    "reconnecting": {
+      "text": "Đang kết nối lại",
+      "title": "Mất kết nối realtime, đang thử lại"
+    },
+    "limited": {
+      "text": "Realtime tạm tắt",
+      "title": "Máy chủ đang giới hạn kết nối; dữ liệu làm mới mỗi 60 giây"
+    },
+    "paused": {
+      "text": "Tạm dừng",
+      "title": "Tab ẩn lâu nên đã tạm dừng cập nhật realtime"
+    },
+    "closed": {
+      "text": "Mất kết nối realtime",
+      "title": "Không mở được kết nối realtime; dữ liệu làm mới mỗi 60 giây"
+    }
   },
   "refresh": {
     "live": "Cập nhật trực tiếp khi có số đo mới",
@@ -245,8 +264,18 @@
     "pmChart": "Bụi mịn: so sánh PM2.5 và PM10",
     "gasChart": "Khí: eCO₂ và TVOC",
     "climateChart": "Nhiệt độ và độ ẩm",
-    "res": { "raw": "Số đo thô", "5min": "5 phút", "hour": "Theo giờ", "day": "Theo ngày" },
-    "aqiLabel": { "raw": "AQI tức thời", "5min": "AQI 5 phút", "hour": "AQI giờ", "day": "AQI ngày" },
+    "res": {
+      "raw": "Số đo thô",
+      "5min": "5 phút",
+      "hour": "Theo giờ",
+      "day": "Theo ngày"
+    },
+    "aqiLabel": {
+      "raw": "AQI tức thời",
+      "5min": "AQI 5 phút",
+      "hour": "AQI giờ",
+      "day": "AQI ngày"
+    },
     "note": {
       "raw": "Mỗi điểm là một số đo thô tin cậy; AQI là AQI tức thời của từng mẫu.",
       "5min": "Mỗi điểm là trung bình 5 phút (nhãn là cuối khung); AQI tính từ PM trung bình của khung.",
@@ -277,5 +306,31 @@
     "noHourly": "Chưa có AQI giờ",
     "hourUntil": " · AQI giờ đến {{time}}",
     "measured": "Đo lúc {{time}}"
+  },
+  "dataApi": {
+    "eyebrow": "API dữ liệu",
+    "title": "Tải dữ liệu và API",
+    "subtitle": "Số liệu trung bình theo giờ của các trạm công khai: tải file hoặc gọi trực tiếp từ code.",
+    "noStationsBody": "Dữ liệu xuất hiện khi có trạm công khai được duyệt.",
+    "formLabel": "Chọn trạm và khoảng ngày",
+    "downloadCsv": "Tải CSV",
+    "downloadJson": "Tải JSON",
+    "badRange": "Khoảng ngày không hợp lệ",
+    "badRangeBody": "Ngày bắt đầu phải trước hoặc bằng ngày kết thúc.",
+    "tooLongBody": "Mỗi lần tải tối đa {{max}} ngày (đang chọn {{days}} ngày). Hãy chia nhỏ khoảng thời gian.",
+    "linkTitle": "Đường dẫn API",
+    "linkSub": "Gọi bằng GET, không cần đăng nhập. Đổi from/to (ISO 8601) và format (json hoặc csv) theo nhu cầu.",
+    "fieldsTitle": "Các cột",
+    "fields": "time (giờ kết thúc), AQI (AQI Mỹ theo giờ), pm2_5 và pm10 (µg/m³, cắt bớt để tính lại đúng AQI), Humidity (%), Temperature (°C). JSON có thêm mức AQI (level).",
+    "limitsTitle": "Giới hạn",
+    "limits": "Tối đa {{max}} ngày mỗi lần; chung giới hạn 120 request/phút mỗi IP với các trang công khai; chỉ gồm giờ đã chốt số liệu.",
+    "timeTitle": "Múi giờ",
+    "time": "Giờ Việt Nam (UTC+7). from/to không kèm múi giờ cũng hiểu là giờ Việt Nam.",
+    "previewTitle": "Xem trước",
+    "previewSub": "{{name}}: {{count}} giờ có dữ liệu; hiển thị {{shown}} giờ gần nhất.",
+    "colHour": "Giờ (kết thúc)",
+    "copy": "Sao chép {{label}}",
+    "copyShort": "Sao chép",
+    "copied": "Đã chép"
   }
 }

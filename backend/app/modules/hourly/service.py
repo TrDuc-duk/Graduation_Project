@@ -225,13 +225,20 @@ async def completeness(session: AsyncSession, start: datetime, end: datetime) ->
     return await repository.completeness(session, start, end)
 
 
-async def stream_hours(session: AsyncSession, node_id: int, start: datetime, end: datetime):
-    """Các giờ của node trong (start, end], cũ → mới, đọc dần (xuất CSV theo giờ)."""
+async def stream_hours(
+    session: AsyncSession, node_id: int, start: datetime, end: datetime, *, closed_only: bool = False
+):
+    """Các giờ của node trong (start, end], cũ → mới, đọc dần (xuất CSV theo giờ).
+
+    `closed_only`: chỉ giờ đã đóng (API công khai không trả giờ còn đang tính lại).
+    """
     stmt = (
         select(NodeHourly)
         .where(NodeHourly.node_id == node_id, NodeHourly.hour_end > start, NodeHourly.hour_end <= end)
         .order_by(NodeHourly.hour_end)
     )
+    if closed_only:
+        stmt = stmt.where(NodeHourly.is_closed.is_(True))
     result = await session.stream_scalars(stmt.execution_options(yield_per=1000))
     async for h in result:
         yield h

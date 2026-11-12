@@ -193,6 +193,28 @@ export interface ProfileOut {
   items: { hour_of_day: number; aqi: number | null; n_hours: number }[];
 }
 
+/** Một giờ trong API dữ liệu công khai (PM đã cắt bớt để AQI tính lại khớp). */
+export interface HourlyDataItem {
+  hour_end: string;
+  aqi: number | null;
+  level: LevelKey | null;
+  pm25: number | null;
+  pm10: number | null;
+  humidity: number | null;
+  temperature: number | null;
+}
+
+/** `/public/stations/{code}/hourly`: trung bình giờ đã đóng của trạm trong (from, to]. */
+export interface HourlyDataOut {
+  station_id: string;
+  name: string;
+  is_simulated: boolean;
+  from: string;
+  to: string;
+  units: Record<string, string>;
+  items: HourlyDataItem[];
+}
+
 /** Sự kiện SSE công khai (backend realtime.router.PUBLIC_FIELDS). */
 export type PublicEvent =
   | { type: "measurement"; station_id: string; measured_at?: string; pm25?: number | null; pm10?: number | null; aqi_instant?: number | null }

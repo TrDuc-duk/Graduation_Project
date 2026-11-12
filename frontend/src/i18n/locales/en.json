@@ -35,15 +35,34 @@
     "closeMenu": "Close menu",
     "main": "Main navigation",
     "language": "Language",
-    "switchTo": "Switch to {{lang}}"
+    "switchTo": "Switch to {{lang}}",
+    "data": "Data API"
   },
   "live": {
-    "open": { "text": "Live", "title": "Receiving realtime updates" },
-    "connecting": { "text": "Connecting", "title": "Opening realtime connection" },
-    "reconnecting": { "text": "Reconnecting", "title": "Realtime connection lost, retrying" },
-    "limited": { "text": "Realtime paused", "title": "The server is limiting connections; data refreshes every 60 seconds" },
-    "paused": { "text": "Paused", "title": "The tab was hidden for a while, so realtime updates are paused" },
-    "closed": { "text": "Realtime offline", "title": "Could not open a realtime connection; data refreshes every 60 seconds" }
+    "open": {
+      "text": "Live",
+      "title": "Receiving realtime updates"
+    },
+    "connecting": {
+      "text": "Connecting",
+      "title": "Opening realtime connection"
+    },
+    "reconnecting": {
+      "text": "Reconnecting",
+      "title": "Realtime connection lost, retrying"
+    },
+    "limited": {
+      "text": "Realtime paused",
+      "title": "The server is limiting connections; data refreshes every 60 seconds"
+    },
+    "paused": {
+      "text": "Paused",
+      "title": "The tab was hidden for a while, so realtime updates are paused"
+    },
+    "closed": {
+      "text": "Realtime offline",
+      "title": "Could not open a realtime connection; data refreshes every 60 seconds"
+    }
   },
   "refresh": {
     "live": "Updates live when new readings arrive",
@@ -248,8 +267,18 @@
     "pmChart": "Fine dust: PM2.5 vs PM10",
     "gasChart": "Gases: eCO₂ and TVOC",
     "climateChart": "Temperature and humidity",
-    "res": { "raw": "Raw readings", "5min": "5 minutes", "hour": "Hourly", "day": "Daily" },
-    "aqiLabel": { "raw": "Instant AQI", "5min": "5-minute AQI", "hour": "Hourly AQI", "day": "Daily AQI" },
+    "res": {
+      "raw": "Raw readings",
+      "5min": "5 minutes",
+      "hour": "Hourly",
+      "day": "Daily"
+    },
+    "aqiLabel": {
+      "raw": "Instant AQI",
+      "5min": "5-minute AQI",
+      "hour": "Hourly AQI",
+      "day": "Daily AQI"
+    },
     "note": {
       "raw": "Each point is one trusted raw reading; AQI is the instant AQI of that sample.",
       "5min": "Each point is a 5-minute average (labelled by the end of the window); AQI comes from the window's average PM.",
@@ -281,5 +310,32 @@
     "noHourly": "No hourly AQI yet",
     "hourUntil": " · hourly AQI to {{time}}",
     "measured": "Measured at {{time}}"
+  },
+  "dataApi": {
+    "eyebrow": "Data API",
+    "title": "Download data and API",
+    "subtitle": "Hourly averages of the public stations: download a file or call it directly from code.",
+    "noStationsBody": "Data appears once a public station is approved.",
+    "formLabel": "Choose station and date range",
+    "downloadCsv": "Download CSV",
+    "downloadJson": "Download JSON",
+    "badRange": "Invalid date range",
+    "badRangeBody": "The start date must be on or before the end date.",
+    "tooLongBody": "Each download covers at most {{max}} days ({{days}} days selected). Split the period into smaller parts.",
+    "linkTitle": "API link",
+    "linkSub": "Call with GET, no login needed. Change from/to (ISO 8601) and format (json or csv) as needed.",
+    "fieldsTitle": "Columns",
+    "fields": "time (end of hour), AQI (hourly US AQI), pm2_5 and pm10 (µg/m³, truncated so AQI recomputes exactly), Humidity (%), Temperature (°C). JSON also includes the AQI level.",
+    "limitsTitle": "Limits",
+    "limits": "At most {{max}} days per call; shares the 120 requests/minute per IP limit of the public pages; only finalised hours.",
+    "timeTitle": "Time zone",
+    "time": "Vietnam time (UTC+7). from/to without a time zone are read as Vietnam time.",
+    "previewTitle": "Preview",
+    "previewSub_one": "{{name}}: {{count}} hour with data; showing the latest {{shown}}.",
+    "previewSub_other": "{{name}}: {{count}} hours with data; showing the latest {{shown}}.",
+    "colHour": "Hour (end)",
+    "copy": "Copy {{label}}",
+    "copyShort": "Copy",
+    "copied": "Copied"
   }
 }

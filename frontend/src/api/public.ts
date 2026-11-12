@@ -1,10 +1,11 @@
 // API công khai /public/* (backend_design 11.3–11.5, 11.11). Query key luôn gồm ngôn ngữ vì nhãn do backend dịch:
 // đổi ngôn ngữ là đổi khóa, TanStack Query tự tải lại bằng ngôn ngữ mới.
 import { currentLang } from "@/i18n";
-import { request } from "./client";
+import { API_BASE, request } from "./client";
 import type {
   AqiScale,
   ForecastOut,
+  HourlyDataOut,
   NearestOut,
   ProfileOut,
   PublicOverview,
@@ -34,6 +35,7 @@ export const publicKeys = {
   weather: (code: string) => [...publicKeys.all, "station", code, "weather"] as const,
   profile: (code: string, days: number) => [...publicKeys.all, "station", code, "profile", days] as const,
   ranking: (metric: RankingMetric) => [...publicKeys.all, "ranking", metric] as const,
+  hourlyData: (code: string, from: string, to: string) => [...publicKeys.all, "station", code, "hourly-data", from, to] as const,
   series: (code: string, q: SeriesQuery) =>
     [...publicKeys.all, "station", code, "series", q.resolution, q.from ?? null, q.to ?? null, q.metrics.join(",")] as const,
 };
@@ -82,3 +84,14 @@ export const fetchRanking = (metric: RankingMetric, signal?: AbortSignal) =>
 /** AQI giờ trung bình theo giờ trong ngày của `days` ngày gần nhất. */
 export const fetchProfile = (code: string, days: number, signal?: AbortSignal) =>
   request<ProfileOut>(`/public/stations/${enc(code)}/profile?days=${days}`, { signal });
+
+/** Đường dẫn API dữ liệu theo giờ (tương đối, cùng origin); dùng cho nút tải và khối "link API". */
+export function hourlyDataPath(code: string, from: string, to: string, format: "json" | "csv"): string {
+  // Giữ dấu ":" cho dễ đọc khi chép; "+" của múi giờ vẫn phải mã hóa (%2B), nếu không máy chủ đọc thành dấu cách
+  const q = (v: string) => enc(v).replace(/%3A/gi, ":");
+  return `${API_BASE}/public/stations/${enc(code)}/hourly?from=${q(from)}&to=${q(to)}&format=${format}`;
+}
+
+/** Trung bình giờ đã đóng của trạm (tối đa 31 ngày); quá dài → ApiError RANGE_TOO_LARGE. */
+export const fetchHourlyData = (code: string, from: string, to: string, signal?: AbortSignal) =>
+  request<HourlyDataOut>(`/public/stations/${enc(code)}/hourly?${new URLSearchParams({ from, to, format: "json" })}`, { signal });

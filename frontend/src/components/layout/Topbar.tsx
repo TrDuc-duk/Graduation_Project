@@ -1,4 +1,4 @@
-import { BarChart3, LayoutDashboard, Map, Menu, Wind, X } from "lucide-react";
+import { BarChart3, FileDown, LayoutDashboard, Map, Menu, Wind, X } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { NavLink, useLocation } from "react-router";
@@ -10,6 +10,7 @@ const NAV_ITEMS = [
   { to: "/", key: "nav.overview", icon: LayoutDashboard },
   { to: "/map", key: "nav.map", icon: Map },
   { to: "/history", key: "nav.history", icon: BarChart3 },
+  { to: "/data", key: "nav.data", icon: FileDown },
 ] as const;
 
 // Tông màu trạng thái realtime (frontend_design 5.2); chữ lấy từ live.<trạng thái>, không chỉ dựa vào màu
