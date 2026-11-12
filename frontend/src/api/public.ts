@@ -3,7 +3,11 @@ import { LANG, request } from "./client";
 import type {
   AqiScale,
   ForecastOut,
+  NearestOut,
+  ProfileOut,
   PublicOverview,
+  RankingMetric,
+  RankingOut,
   Resolution,
   Series,
   SeriesMetric,
@@ -24,6 +28,8 @@ export const publicKeys = {
   station: (code: string) => [...publicKeys.all, "station", code, "detail"] as const,
   forecast: (code: string) => [...publicKeys.all, "station", code, "forecast"] as const,
   weather: (code: string) => [...publicKeys.all, "station", code, "weather"] as const,
+  profile: (code: string, days: number) => [...publicKeys.all, "station", code, "profile", days] as const,
+  ranking: (metric: RankingMetric) => [...publicKeys.all, "ranking", metric] as const,
   series: (code: string, q: SeriesQuery) =>
     [...publicKeys.all, "station", code, "series", q.resolution, q.from ?? null, q.to ?? null, q.metrics.join(",")] as const,
 };
@@ -60,3 +66,15 @@ export function fetchSeries(code: string, q: SeriesQuery, signal?: AbortSignal):
   if (q.to) params.set("to", q.to);
   return request<Series>(`/public/stations/${enc(code)}/series?${params}`, { signal });
 }
+
+/** Trạm gần tọa độ nhất (mặc định 1 trạm); tọa độ chỉ dùng cho lần gọi này, không lưu. */
+export const fetchNearest = (lat: number, lng: number, limit = 1, signal?: AbortSignal) =>
+  request<NearestOut>(`/public/stations/nearest?${new URLSearchParams({ lat: String(lat), lng: String(lng), limit: String(limit) })}`, { signal });
+
+/** Xếp hạng trạm theo AQI giờ hoặc PM2.5 giờ mới nhất (cao trước). */
+export const fetchRanking = (metric: RankingMetric, signal?: AbortSignal) =>
+  request<RankingOut>(`/public/ranking?metric=${metric}`, { signal });
+
+/** AQI giờ trung bình theo giờ trong ngày của `days` ngày gần nhất. */
+export const fetchProfile = (code: string, days: number, signal?: AbortSignal) =>
+  request<ProfileOut>(`/public/stations/${enc(code)}/profile?days=${days}`, { signal });

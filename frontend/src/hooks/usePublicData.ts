@@ -3,6 +3,8 @@ import { ApiError } from "@/api/client";
 import {
   fetchForecast,
   fetchGeoJson,
+  fetchProfile,
+  fetchRanking,
   fetchScale,
   fetchSeries,
   fetchStation,
@@ -11,6 +13,7 @@ import {
   publicKeys,
   type SeriesQuery,
 } from "@/api/public";
+import type { RankingMetric } from "@/api/publicTypes";
 import { useLive } from "./usePublicLive";
 
 /** Thang AQI (màu, nhãn, khuyến nghị) — đổi rất hiếm nên giữ suốt phiên. */
@@ -71,6 +74,27 @@ export function useSeries(code: string | null, q: SeriesQuery) {
     refetchInterval: refetchMs,
     // Đổi khoảng thời gian của CÙNG trạm: giữ biểu đồ cũ trong lúc tải; đổi trạm thì không (tránh đọc nhầm số)
     placeholderData: (prev, prevQuery) => (prevQuery?.queryKey[3] === code ? prev : undefined),
+  });
+}
+
+/** Xếp hạng trạm; SSE `hourly` làm mới cả nhóm danh sách nên chỉ cần làm mới định kỳ như danh sách trạm. */
+export function useRanking(metric: RankingMetric) {
+  const { refetchMs } = useLive();
+  return useQuery({
+    queryKey: publicKeys.ranking(metric),
+    queryFn: ({ signal }) => fetchRanking(metric, signal),
+    refetchInterval: refetchMs,
+    placeholderData: (prev) => prev, // đổi AQI ↔ PM2.5: giữ danh sách cũ trong lúc tải, không nháy trống
+  });
+}
+
+/** Hồ sơ giờ trong ngày: đổi chậm (trung bình nhiều ngày), giữ 10 phút. */
+export function useProfile(code: string | null, days: number) {
+  return useQuery({
+    queryKey: publicKeys.profile(code ?? "", days),
+    queryFn: ({ signal }) => fetchProfile(code!, days, signal),
+    enabled: Boolean(code),
+    staleTime: 10 * 60_000,
   });
 }
 

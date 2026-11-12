@@ -5,6 +5,7 @@ import { useSearchParams } from "react-router";
 import { ApiError } from "@/api/client";
 import { publicKeys } from "@/api/public";
 import type { Resolution, Series, SeriesMetric } from "@/api/publicTypes";
+import { ProfileChart } from "@/components/charts/ProfileChart";
 import { type ChartSeries, SeriesChart } from "@/components/charts/SeriesChart";
 import { EmptyState } from "@/components/common/EmptyState";
 import { ErrorState } from "@/components/common/ErrorState";
@@ -13,7 +14,7 @@ import { StatusBanner } from "@/components/common/StatusBanner";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { RefreshControl } from "@/components/layout/RefreshControl";
 import { Reveal } from "@/components/motion/Reveal";
-import { isNotFound, useScale, useSeries, useStations } from "@/hooks/usePublicData";
+import { isNotFound, useProfile, useScale, useSeries, useStations } from "@/hooks/usePublicData";
 import { useLive } from "@/hooks/usePublicLive";
 import { useStationParam } from "@/hooks/useStationParam";
 import { levelByValue } from "@/lib/aqi";
@@ -269,7 +270,41 @@ export function HistoryPage() {
           <HistoryBody data={data} hidden={hidden} levels={scale.data?.items} />
         </Reveal>
       )}
+      {code && (
+        <Reveal order={2}>
+          <ProfileSection code={code} name={list.find((s) => s.id === code)?.name ?? code} levels={scale.data?.items} />
+        </Reveal>
+      )}
     </main>
+  );
+}
+
+const PROFILE_DAYS = [7, 30, 90] as const;
+
+/** Chu kỳ ngày: giờ nào trong ngày thường ô nhiễm nhất ở trạm, tính trên 7/30/90 ngày gần nhất. */
+function ProfileSection({ code, name, levels }: { code: string; name: string; levels: Parameters<typeof levelByValue>[0] }) {
+  const [days, setDays] = useState<(typeof PROFILE_DAYS)[number]>(30);
+  const profile = useProfile(code, days);
+  const title = `AQI trung bình theo giờ trong ngày tại ${name}`;
+  return (
+    <section className="panel" aria-labelledby="profile-title">
+      <header className="section__head--row">
+        <div>
+          <h2 id="profile-title" className="panel__title">Giờ nào trong ngày thường ô nhiễm nhất</h2>
+          <p className="section__sub">Mỗi cột là trung bình AQI của một giờ trong ngày (giờ kết thúc, giờ Việt Nam) trong {days} ngày gần nhất.</p>
+        </div>
+        <div className="segmented" role="group" aria-label="Số ngày tính trung bình">
+          {PROFILE_DAYS.map((d) => (
+            <button key={d} type="button" aria-pressed={days === d} aria-label={`Chu kỳ ngày tính trên ${d} ngày`} onClick={() => setDays(d)}>
+              {d} ngày
+            </button>
+          ))}
+        </div>
+      </header>
+      {profile.isPending && <div className="skeleton skeleton--chart" aria-busy="true" aria-label="Đang tải chu kỳ ngày" />}
+      {profile.isError && <ErrorState message={profile.error.message} onRetry={() => void profile.refetch()} />}
+      {profile.data && <ProfileChart data={profile.data} levels={levels} title={title} />}
+    </section>
   );
 }
 

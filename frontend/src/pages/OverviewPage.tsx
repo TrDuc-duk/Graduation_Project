@@ -6,6 +6,7 @@ import type { AqiLevel, ForecastOut, LatestOut, Series, StationDetail } from "@/
 import { AqiAlert } from "@/components/aqi/AqiAlert";
 import { AqiCard } from "@/components/aqi/AqiCard";
 import { AqiScale } from "@/components/aqi/AqiScale";
+import { AqiToast } from "@/components/aqi/AqiToast";
 import { HealthAdvice } from "@/components/aqi/HealthAdvice";
 import { WhoBand } from "@/components/aqi/WhoBand";
 import { type ChartSeries, SeriesChart } from "@/components/charts/SeriesChart";
@@ -16,13 +17,15 @@ import { StatusBanner } from "@/components/common/StatusBanner";
 import { ForecastStrip, errorText } from "@/components/forecast/ForecastStrip";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { RefreshControl } from "@/components/layout/RefreshControl";
+import { NearestStation, useNearestState } from "@/components/stations/NearestStation";
+import { RankingCard } from "@/components/stations/RankingCard";
 import { MetricCard } from "@/components/metrics/MetricCard";
 import { Reveal } from "@/components/motion/Reveal";
 import { WeatherCard } from "@/components/weather/WeatherCard";
 import { isNotFound, useForecast, useScale, useSeries, useStation, useStations, useWeather } from "@/hooks/usePublicData";
 import { useLive } from "@/hooks/usePublicLive";
 import { useStationParam } from "@/hooks/useStationParam";
-import { getStationAqi, isOffline, levelByValue } from "@/lib/aqi";
+import { getStationAqi, isOffline, levelByKey, levelByValue } from "@/lib/aqi";
 import { formatAge, formatDateTime } from "@/lib/format";
 
 const CHART_FORECAST_HOURS = 24; // biểu đồ nối dự báo tới +24 giờ; đủ 24 mốc (tới 72 giờ) ở bảng dự báo
@@ -49,6 +52,7 @@ export function OverviewPage() {
   const weather = useWeather(code);
   const series = useSeries(code, { metrics: [...HOUR_SERIES.metrics], resolution: HOUR_SERIES.resolution });
   const levels = scale.data?.items;
+  const [nearest, setNearest] = useNearestState();
 
   const refresh = () => void client.invalidateQueries({ queryKey: code ? publicKeys.stationAll(code) : publicKeys.all });
   const updatedAt = station.dataUpdatedAt ? new Date(station.dataUpdatedAt) : null;
@@ -58,7 +62,12 @@ export function OverviewPage() {
   const header = (subtitle?: string) => (
     <PageHeader eyebrow="Tổng quan" title="Chất lượng không khí" subtitle={subtitle} actions={refreshControl} />
   );
-  const picker = list.length > 0 && <StationPicker stations={list} value={code} onChange={select} />;
+  const picker = list.length > 0 && (
+    <div className="station-bar">
+      <StationPicker stations={list} value={code} onChange={select} />
+      <NearestStation onSelect={select} state={nearest} setState={setNearest} />
+    </div>
+  );
 
   if (stations.isError && !stations.data) {
     return (
@@ -140,6 +149,7 @@ export function OverviewPage() {
 
       {picker}
 
+      <AqiToast station={st.id} stationName={st.name} level={levelByKey(levels, st.hourly?.level)} />
       <div className="banners" aria-live="polite">
         <Banners station={st} offline={station.isRefetchError} lastSuccessAt={updatedAt} />
         <AqiAlert level={level} source={aqi.source} />
@@ -180,6 +190,10 @@ export function OverviewPage() {
       </Reveal>
 
       <Reveal order={3}>
+        <RankingCard current={st.id} levels={levels} onSelect={select} />
+      </Reveal>
+
+      <Reveal order={4}>
         <DayCharts series={series.data} forecast={forecast.data} levels={levels} station={st} />
       </Reveal>
     </main>

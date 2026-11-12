@@ -160,6 +160,39 @@ export interface Weather {
   observed_at: string;
 }
 
+/** Trạm gần vị trí người dùng (tọa độ không được lưu ở máy chủ). */
+export interface NearestOut {
+  items: (StationOut & { distance_m: number })[];
+}
+
+export type RankingMetric = "aqi" | "pm25";
+
+/** Một dòng xếp hạng: trạm mất kết nối hoặc chưa có AQI giờ xếp cuối. */
+export interface RankingItem {
+  rank: number;
+  id: string;
+  name: string;
+  district: string | null;
+  aqi: number | null;
+  level: LevelKey | null;
+  pm25: number | null;
+  hour_end: string | null;
+  online: boolean;
+  is_simulated: boolean;
+}
+
+export interface RankingOut {
+  metric: RankingMetric;
+  items: RankingItem[];
+}
+
+/** Chu kỳ ngày: AQI giờ trung bình theo giờ trong ngày (giờ Việt Nam), `n_hours` = số giờ có dữ liệu. */
+export interface ProfileOut {
+  station_id: string;
+  days: number;
+  items: { hour_of_day: number; aqi: number | null; n_hours: number }[];
+}
+
 /** Sự kiện SSE công khai (backend realtime.router.PUBLIC_FIELDS). */
 export type PublicEvent =
   | { type: "measurement"; station_id: string; measured_at?: string; pm25?: number | null; pm10?: number | null; aqi_instant?: number | null }

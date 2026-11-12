@@ -24,8 +24,8 @@ export function keysFor(name: string, data: unknown): QueryKey[] {
     case "measurement":
     case "station_status":
       return [publicKeys.station(code), ...lists];
-    case "hourly": // AQI giờ: thẻ, màu bản đồ, biểu đồ giờ của trạm
-      return [publicKeys.station(code), [...publicKeys.stationAll(code), "series"], ...lists];
+    case "hourly": // AQI giờ: thẻ, màu bản đồ, biểu đồ giờ của trạm, xếp hạng
+      return [publicKeys.station(code), [...publicKeys.stationAll(code), "series"], ...lists, [...publicKeys.all, "ranking"]];
     case "forecast":
       return [publicKeys.forecast(code)];
     default:

@@ -68,7 +68,7 @@ test("Lịch sử: đổi khoảng gọi đúng độ phân giải; khoảng qu�
   await page.goto("/history?station=ST001");
   await expect(page.getByText("AQI 5 phút trung bình")).toBeVisible();
   const hourly = page.waitForRequest((r) => r.url().includes("/series") && r.url().includes("resolution=hour"));
-  await page.getByRole("button", { name: "7 ngày" }).click();
+  await page.getByRole("button", { name: "7 ngày", exact: true }).click();
   await hourly;
   await expect(page.getByText("AQI giờ trung bình")).toBeVisible();
 
@@ -76,5 +76,48 @@ test("Lịch sử: đổi khoảng gọi đúng độ phân giải; khoảng qu�
   await page.getByRole("button", { name: "Số đo thô" }).click();
   await page.getByLabel("Từ", { exact: true }).fill("2026-01-01T00:00");
   await expect(page.getByRole("status").filter({ hasText: "Khoảng thời gian quá dài" })).toBeVisible();
+  await noHorizontalOverflow(page);
+});
+
+test.describe("Trạm gần bạn", () => {
+  test.use({ geolocation: { latitude: 21.0545, longitude: 105.8205 }, permissions: ["geolocation"] });
+
+  test("cho phép định vị → chuyển sang trạm gần nhất (ST003), URL đổi theo", async ({ page }) => {
+    await page.goto("/?station=ST001");
+    await expect(page.getByRole("heading", { name: "Chất lượng không khí tại Trạm Bách Khoa" })).toBeVisible();
+    await page.getByRole("button", { name: "Dùng vị trí của tôi" }).click();
+    await expect(page.getByText(/Trạm gần bạn nhất: Mô phỏng Hồ Tây \(ST003\)/)).toBeVisible();
+    await expect(page).toHaveURL(/station=ST003/);
+    await expect(page.getByRole("heading", { name: "Chất lượng không khí tại Mô phỏng Hồ Tây" })).toBeVisible();
+    await noHorizontalOverflow(page);
+  });
+});
+
+test("không cho phép định vị → giữ trạm đang xem và báo lý do", async ({ page, context }) => {
+  await context.clearPermissions();
+  await page.goto("/?station=ST001");
+  await page.getByRole("button", { name: "Dùng vị trí của tôi" }).click();
+  await expect(page.getByText(/chưa cho phép truy cập vị trí|Không lấy được vị trí/)).toBeVisible();
+  await expect(page).toHaveURL(/station=ST001/);
+});
+
+test("Xếp hạng trạm: chỉ trạm công khai, bấm để đổi trạm; Lịch sử có chu kỳ ngày kèm bảng", async ({ page }) => {
+  await page.goto("/?station=ST001");
+  const ranking = page.locator("section").filter({ has: page.getByRole("heading", { name: "Xếp hạng trạm" }) });
+  const rows = ranking.getByRole("listitem");
+  await expect(rows).toHaveCount(2); // ST002 chưa có tọa độ nên không công khai
+  await ranking.getByRole("button", { name: "PM2.5" }).click();
+  await expect(ranking.getByRole("button", { name: "PM2.5" })).toHaveAttribute("aria-pressed", "true");
+  await ranking.getByRole("button", { name: /Mô phỏng Hồ Tây/ }).click();
+  await expect(page).toHaveURL(/station=ST003/);
+  await noHorizontalOverflow(page);
+
+  await page.goto("/history?station=ST003");
+  const profile = page.locator("section").filter({ has: page.getByRole("heading", { name: "Giờ nào trong ngày thường ô nhiễm nhất" }) });
+  await expect(profile.getByText(/Cao nhất lúc \d{2}:00/)).toBeVisible();
+  await profile.getByText("Xem dạng bảng").click();
+  await expect(profile.getByRole("table").getByRole("row")).toHaveCount(25); // tiêu đề + 24 giờ
+  await page.getByRole("button", { name: "Chu kỳ ngày tính trên 7 ngày" }).click();
+  await expect(profile.getByText(/trong 7 ngày gần nhất/)).toBeVisible();
   await noHorizontalOverflow(page);
 });
