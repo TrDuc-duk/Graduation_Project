@@ -256,3 +256,13 @@ async def test_export_raw_csv_streams_all_rows_with_flags(client, db, clock, as_
     too_long = {**query, "from": iso(H - timedelta(days=40))}
     assert error_code(await client.get(f"{ADMIN}/data/export.csv", params=too_long, headers=as_operator)) == (
         422, "RANGE_TOO_LARGE")  # fmt: skip
+
+
+async def test_admin_rejects_password_containing_username(client, db, as_admin):
+    url = f"{ADMIN}/users"
+    weak = {"username": "op.ha", "password": "op.ha12345678", "role": "operator"}
+    assert error_code(await client.post(url, json=weak, headers=as_admin)) == (422, "WEAK_PASSWORD")
+    r = await client.post(url, json={**weak, "password": "mat-khau-manh-1"}, headers=as_admin)
+    reset = f"{url}/{r.json()['id']}/reset-password"
+    r = await client.post(reset, json={"new_password": "XX-OP.HA-2026"}, headers=as_admin)
+    assert error_code(r) == (422, "WEAK_PASSWORD")

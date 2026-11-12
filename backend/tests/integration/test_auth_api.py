@@ -248,3 +248,24 @@ async def test_failed_refresh_clears_cookie(client, admin):
     assert r.headers["cache-control"] == "no-store"
     wrong = await login(client, password="sai")  # đăng nhập sai: không đụng tới cookie
     assert "set-cookie" not in wrong.headers and wrong.headers["cache-control"] == "no-store"
+
+
+async def test_password_must_not_contain_username(client, admin, db, monkeypatch):
+    """Mật khẩu chứa tên đăng nhập bị từ chối khi tự đổi (tên hiện công khai trong nhật ký và giao diện)."""
+    r = await login(client)
+    body = {"current_password": PASSWORD, "new_password": "My-ADMIN-pass-2026"}
+    r = await client.post(f"{AUTH}/change-password", json=body, headers=bearer(r))
+    assert (r.status_code, r.json()["error"]["code"]) == (400, "WEAK_PASSWORD")
+    assert "tên đăng nhập" in r.json()["error"]["message"]
+
+    from app.core.config import get_settings
+
+    monkeypatch.setenv("ADMIN_USERNAME", "Truong.Ca")
+    monkeypatch.setenv("ADMIN_PASSWORD", "truong.ca-2026")  # mật khẩu chứa tên đăng nhập
+    get_settings.cache_clear()
+    try:
+        code, msg = await create_admin_script.create_admin()
+        assert code == 1 and "tên đăng nhập" in msg
+    finally:
+        get_settings.cache_clear()
+    assert scalar(db, "SELECT count(*) FROM users WHERE username = 'truong.ca'") == 0

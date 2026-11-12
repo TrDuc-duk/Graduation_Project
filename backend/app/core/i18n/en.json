@@ -55,7 +55,7 @@
     "FORBIDDEN": "Your account is not allowed to do this.",
     "AUTH_CONFIG_ERROR": "Server authentication configuration error.",
     "SESSION_NOT_FOUND": "Session not found.",
-    "WEAK_PASSWORD": "The new password must have at least 10 characters and differ from the old one.",
+    "WEAK_PASSWORD": "The new password must have at least 10 characters, must not contain the username and must differ from the old one.",
     "NODE_NOT_FOUND": "Node not found.",
     "GATEWAY_NOT_FOUND": "Gateway not found.",
     "NETWORK_NOT_FOUND": "LoRa network not found.",

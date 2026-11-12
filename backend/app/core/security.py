@@ -48,6 +48,15 @@ def matches_any(value: object, allowed: list[str]) -> bool:
 # ---------- mật khẩu ----------
 
 
+def weak_password(password: str, username: str) -> bool:
+    """Mật khẩu yếu: ngắn hơn 10 ký tự hoặc chứa tên đăng nhập (không phân biệt hoa thường).
+
+    Tên đăng nhập hiện công khai trong nhật ký và giao diện quản trị, nên mật khẩu chứa nó đoán được ngay.
+    """
+    name = username.strip().lower()
+    return len(password) < MIN_PASSWORD_LENGTH or bool(name and name in password.lower())
+
+
 def hash_password(password: str) -> str:
     """Băm mật khẩu bằng argon2id (mật khẩu ≥ 10 ký tự, kiểm tra ở nơi nhận)."""
     return _hasher.hash(password)

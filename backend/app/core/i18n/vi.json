@@ -55,7 +55,7 @@
     "FORBIDDEN": "Tài khoản không có quyền thực hiện thao tác này.",
     "AUTH_CONFIG_ERROR": "Lỗi cấu hình xác thực phía máy chủ.",
     "SESSION_NOT_FOUND": "Không tìm thấy phiên đăng nhập.",
-    "WEAK_PASSWORD": "Mật khẩu mới phải có ít nhất 10 ký tự và khác mật khẩu cũ.",
+    "WEAK_PASSWORD": "Mật khẩu mới phải có ít nhất 10 ký tự, không chứa tên đăng nhập và khác mật khẩu cũ.",
     "NODE_NOT_FOUND": "Không tìm thấy node.",
     "GATEWAY_NOT_FOUND": "Không tìm thấy Gateway.",
     "NETWORK_NOT_FOUND": "Không tìm thấy mạng LoRa.",

@@ -236,7 +236,7 @@ async def change_password(
     """Đổi mật khẩu của chính mình (≥ 10 ký tự, khác mật khẩu cũ); thu hồi mọi phiên, kể cả phiên hiện tại."""
     if not security.verify_password(user.password_hash, current):
         return Failure("INVALID_CREDENTIALS")
-    if len(new) < security.MIN_PASSWORD_LENGTH or new == current:
+    if security.weak_password(new, user.username) or new == current:
         return Failure("WEAK_PASSWORD")
     user.password_hash, user.password_changed_at = security.hash_password(new), now
     await revoke_all_sessions(session, user.id, "password_changed", now)
@@ -251,6 +251,8 @@ async def create_user(
     """Tạo tài khoản (dùng cho scripts.create_admin); mật khẩu ≥ 10 ký tự, vai trò admin | operator."""
     if len(password) < security.MIN_PASSWORD_LENGTH:
         raise ValueError("Mật khẩu phải có ít nhất 10 ký tự")
+    if security.weak_password(password, username):
+        raise ValueError("Mật khẩu không được chứa tên đăng nhập")
     if role not in ("admin", "operator"):
         raise ValueError("Vai trò phải là admin hoặc operator")
     user = User(username=username.strip().lower(), full_name=full_name, password_hash=security.hash_password(password),
@@ -284,6 +286,8 @@ async def add_user(session: AsyncSession, username: str, password: str, role: st
     """Tạo tài khoản mới; tên đăng nhập đã có → 409 USERNAME_TAKEN."""
     if await repository.user_by_username(session, username.strip().lower()) is not None:
         raise UserAdminError("USERNAME_TAKEN", 409)
+    if security.weak_password(password, username):
+        raise UserAdminError("WEAK_PASSWORD", 422)
     user = User(username=username.strip().lower(), full_name=full_name, password_hash=security.hash_password(password),
                 role=role, is_active=True, failed_login_count=0, password_changed_at=now)  # fmt: skip
     session.add(user)
@@ -329,6 +333,8 @@ async def delete_user(session: AsyncSession, actor_id: int, user_id: int, now: d
 async def reset_password(session: AsyncSession, user_id: int, new_password: str, now: datetime) -> User:
     """Admin đặt mật khẩu mới (≥ 10 ký tự): bỏ khóa đăng nhập sai, thu hồi mọi phiên của người đó."""
     user = await _locked_user(session, user_id)
+    if security.weak_password(new_password, user.username):
+        raise UserAdminError("WEAK_PASSWORD", 422)
     user.password_hash = security.hash_password(new_password)
     user.password_changed_at, user.failed_login_count, user.locked_until = now, 0, None
     await revoke_all_sessions(session, user.id, "password_changed", now)
