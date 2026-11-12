@@ -110,6 +110,8 @@ docker compose -f docker-compose.dev.yml run --rm migrate
 docker compose -f docker-compose.dev.yml up -d --build --wait api frontend
 ```
 
+Dự báo XGBoost trên dữ liệu mock (chỉ dev): `docker compose -f docker-compose.dev.yml --profile mock up -d mock-feed`. Service này nạp 120 giờ gần nhất vào trạm mô phỏng ST002 (đổi bằng `MOCK_STATION`) từ `ml/data/dataset.csv` (giờ `h` lấy số liệu cùng ngày-giờ ở năm gần nhất có trong file), mỗi giờ nạp thêm giờ mới rồi chạy dự báo ngay. Chạy một lần không cần service: `python -m scripts.mock_hourly_feed --station ST002 --csv ../ml/data/dataset.csv`.
+
 Frontend ở `http://localhost:5173` (đổi bằng `FRONTEND_PORT`), Nginx chuyển `/api/` tới backend trong mạng Docker. Backend mặc định ở `http://localhost:8000` (có `/api/docs`); máy hiện tại dùng `API_PORT=8001` nên truy cập `http://localhost:8001/api/docs`. DB ở `127.0.0.1:5432`.
 
 Đăng nhập Admin: refresh token nằm trong cookie `Secure`. Trình duyệt chỉ coi `http://localhost` và `http://127.0.0.1` là ngữ cảnh an toàn nên dev trên chính máy đó vẫn đăng nhập được qua HTTP; mở từ máy khác trong LAN (`http://<IP>:5173`) thì cookie bị bỏ và phiên mất sau mỗi lần tải lại — khi đó dùng stack `docker-compose.yml` (HTTPS, chứng chỉ tự ký) hoặc SSH tunnel tới `localhost`. Tạo tài khoản admin dev: `docker compose -f docker-compose.dev.yml run --rm -e ADMIN_USERNAME -e ADMIN_PASSWORD api python -m scripts.create_admin` (sau khi `set -a && . ./.env && set +a`).

@@ -47,6 +47,22 @@ services:
     mem_limit: 256m
     restart: unless-stopped
 
+  # Bơm dữ liệu mock theo giờ vào trạm mô phỏng (mặc định ST002) để XGBoost dự báo liên tục; chỉ dùng ở dev.
+  # Chạy: docker compose -f docker-compose.dev.yml --profile mock up -d mock-feed   (đổi trạm bằng MOCK_STATION)
+  mock-feed:
+    extends: {file: docker-compose.yml, service: api}
+    profiles: [mock]
+    command: ["python", "-m", "scripts.mock_hourly_feed", "--station", "${MOCK_STATION:-ST002}",
+              "--csv", "/data/dataset.csv", "--loop"]
+    volumes:
+      - ../backend:/app
+      - ../ml/ml_xgb/src:/opt/aqi_ml/src:ro
+      - ../ml/data:/data:ro               # dataset.csv: nguồn số liệu mock
+    depends_on:
+      db: {condition: service_healthy}
+      migrate: {condition: service_completed_successfully}
+    mem_limit: 768m
+
   # Cầu nối Xiaozhi (09-xiaozhi-mcp). Chỉ chạy khi bật: docker compose -f docker-compose.dev.yml --profile xiaozhi up -d
   # Cần MCP_ENDPOINT (console Xiaozhi) và ASSISTANT_TOKEN (cùng giá trị cho api và bridge) trong docker/.env.
   xiaozhi-bridge:
