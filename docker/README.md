@@ -41,7 +41,8 @@ Mọi bí mật chỉ nằm trong `docker/.env` (và `backend/.env` khi chạy b
 | `ASSISTANT_TOKEN` | Không | Token của `xiaozhi-bridge` cho `/api/v1/assistant`; trống = tắt API trợ lý |
 | `WEATHER_API_KEY`, `WEATHER_CACHE_TTL_S` | Không | OpenWeatherMap cho thẻ thời tiết; trống = ẩn thẻ (503 `WEATHER_DISABLED`) |
 | `DEFAULT_LANGUAGE` | Không | `vi`/`en` khi request không gửi `Accept-Language` |
-| `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` | Không | Dành cho cảnh báo M5 (chưa triển khai) |
+| `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` | Không | Gửi cảnh báo qua Telegram; thiếu một trong hai thì kênh tắt (tin ghi `skipped`). Bật/tắt và mức gửi chỉnh ở Admin → Cấu hình, nút "Gửi tin thử" kiểm tra token |
+| `ASSISTANT_RATE_LIMIT_PER_MIN` | Không | Số lệnh gọi API trợ lý mỗi phút cho token (mặc định 60; vượt → `RATE_LIMITED`) |
 | `MCP_ENDPOINT` | Khi bật Xiaozhi | URL WebSocket kèm token của console Xiaozhi |
 | `API_PORT`, `FRONTEND_PORT`, `HTTPS_PORT` | Không | Đổi cổng khi cổng mặc định đã bận |
 
@@ -114,6 +115,22 @@ Frontend ở `http://localhost:5173` (đổi bằng `FRONTEND_PORT`), Nginx chuy
 Đăng nhập Admin: refresh token nằm trong cookie `Secure`. Trình duyệt chỉ coi `http://localhost` và `http://127.0.0.1` là ngữ cảnh an toàn nên dev trên chính máy đó vẫn đăng nhập được qua HTTP; mở từ máy khác trong LAN (`http://<IP>:5173`) thì cookie bị bỏ và phiên mất sau mỗi lần tải lại — khi đó dùng stack `docker-compose.yml` (HTTPS, chứng chỉ tự ký) hoặc SSH tunnel tới `localhost`. Tạo tài khoản admin dev: `docker compose -f docker-compose.dev.yml run --rm -e ADMIN_USERNAME -e ADMIN_PASSWORD api python -m scripts.create_admin` (sau khi `set -a && . ./.env && set +a`).
 
 Khi sửa frontend, chạy lại `docker compose -f docker-compose.dev.yml up -d --build frontend`. Muốn dùng Vite tự cập nhật khi sửa code, dừng service frontend rồi chạy `npm ci && npm run dev` trong `frontend/`; proxy Vite mặc định tới `http://127.0.0.1:8001`, đổi bằng `VITE_BACKEND_URL` nếu cần.
+
+## Vận hành hằng ngày
+
+- **Người dùng** (Admin → Người dùng, chỉ admin): thêm/sửa vai trò, khóa tài khoản (mọi phiên bị thu hồi ngay), đặt lại mật khẩu (≥ 10 ký tự), xem và thu hồi từng phiên. Không tự khóa hay xóa được chính mình và admin cuối cùng.
+- **Cấu hình** (Admin → Cấu hình, chỉ admin): các thông số trong bảng `app_settings` (trạm mặc định, ngưỡng mất kết nối, chất lượng dữ liệu, giới hạn, Telegram, ngưỡng ổ đĩa). Có hiệu lực trong ≤ 30 giây, mỗi lần lưu ghi vào nhật ký thao tác. Phần dự báo chỉ xem.
+- **Dữ liệu** (Admin → Dữ liệu): heatmap độ phủ, xuất CSV thô/theo giờ. Người dùng ngoài tải số liệu theo giờ ở trang công khai `/data` (API `/api/v1/public/stations/{mã}/hourly`, tối đa 31 ngày/lần).
+
+## Khóa thiết bị và xoay khóa
+
+1. Đặt `GATEWAY_KEY_MASTER` trong `.env` (`openssl rand -hex 32`), `docker compose up -d api`.
+2. Nạp firmware mới cho Gateway (có `SERVER_CA_PEM`, xem `firmware/README.md`).
+   - Gateway đăng ký mới: gửi mã nhận khóa lúc đăng ký, Admin duyệt là Gateway tự nhận khóa ở lần gửi kế tiếp.
+   - Gateway đã đăng ký trước đó: Admin mở trang chi tiết Gateway → **Cấp khóa** → trong 30 phút Gateway gửi heartbeat/telemetry là nhận khóa. Thẻ "Khóa thiết bị" hiện từng bước (đã nhận mã, đã giao khóa, đang dùng khóa riêng, bộ đếm).
+3. Khi mọi Gateway đã "Đang dùng khóa riêng", xoay `GATEWAY_SECRETS` và `PROVISION_KEY`: thêm giá trị mới vào đầu `GATEWAY_SECRETS` (cách nhau dấu phẩy), nạp lại `secrets.h` cho thiết bị cần đăng ký sau này, rồi bỏ giá trị cũ. `PROVISION_KEY` chỉ dùng lúc đăng ký thiết bị nên đổi bất cứ lúc nào (sửa `.env` và `secrets.h` của bản firmware dùng để đăng ký).
+4. Nghi lộ khóa của một Gateway: **Cấp lại khóa** (khóa cũ hết hiệu lực ngay, Gateway nhận `KEY_ROTATED` và tự lấy khóa mới bằng mã nhận khóa).
+5. Đổi `GATEWAY_KEY_MASTER` làm mọi khóa riêng mất hiệu lực: phải bấm **Cấp lại khóa** cho từng Gateway.
 
 ## HTTPS
 
