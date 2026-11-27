@@ -178,7 +178,7 @@
       "w": "T",
       "nw": "TB"
     },
-    "photoCredit": "Ảnh nền: {{title}} – {{author}} (Wikimedia Commons)"
+    "photoCredit": "Ảnh nền: {{title}} – {{author}} (Wikimedia Commons), đã thu nhỏ và nén"
   },
   "metrics": {
     "noData": "{{label}}: không có dữ liệu",

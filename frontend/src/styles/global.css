@@ -444,10 +444,6 @@ select {
   align-items: start;
 }
 
-.ov-grid--even {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-
 /* Thẻ trắng dùng chung (thông số, thiết bị, khuyến nghị, thang AQI) */
 .card {
   min-width: 0;
@@ -1781,7 +1777,7 @@ select {
   text-align: center;
 }
 
-/* ---------- nền ảnh thành phố cho trang công khai ---------- */
+/* ---------- nền ảnh (hang Sơn Đoòng) cho trang công khai ---------- */
 .public-shell {
   position: relative;
   isolation: isolate;
@@ -1795,7 +1791,7 @@ select {
   z-index: -1;
   background:
     linear-gradient(180deg, rgb(248 250 252 / 0.35) 0%, rgb(248 250 252 / 0.62) 55%, rgb(248 250 252 / 0.78) 100%),
-    url("../assets/backgrounds/hanoi-2400.webp") center 65% / cover no-repeat,
+    url("../assets/backgrounds/son-doong-1920.webp") 40% 50% / cover no-repeat,
     #dfe7ef;
 }
 
@@ -1803,7 +1799,7 @@ select {
   .city-bg {
     background:
       linear-gradient(180deg, rgb(248 250 252 / 0.35) 0%, rgb(248 250 252 / 0.62) 55%, rgb(248 250 252 / 0.78) 100%),
-      url("../assets/backgrounds/hanoi-1200.webp") 30% 70% / cover no-repeat,
+      url("../assets/backgrounds/son-doong-1200.webp") 38% 50% / cover no-repeat,
       #dfe7ef;
   }
 }
@@ -1833,13 +1829,23 @@ select {
   text-shadow: 0 0 12px rgb(255 255 255 / 0.9), 0 0 2px rgb(255 255 255 / 0.9);
 }
 
+/* Nhãn ô chọn nằm thẳng trên ảnh nền: thêm nền kính mờ cho dễ đọc */
+.public-shell .field--inline > span {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.85);
+  color: var(--text);
+  font-weight: 600;
+}
+
 .site-foot {
   max-width: var(--content-w);
   margin: 0 auto;
   padding: 0 var(--space-4) var(--space-6);
-  color: var(--text-muted);
+  color: var(--text);
   font-size: 0.75rem;
   text-align: right;
+  text-shadow: 0 0 10px rgb(255 255 255 / 0.95), 0 0 2px rgb(255 255 255 / 0.95);
 }
 
 .site-foot a {
@@ -2166,8 +2172,7 @@ select {
 }
 
 @media (max-width: 1024px) {
-  .ov-grid,
-  .ov-grid--even {
+  .ov-grid {
     grid-template-columns: 1fr;
   }
 

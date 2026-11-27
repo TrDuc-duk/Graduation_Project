@@ -97,6 +97,17 @@ describe("OverviewPage", () => {
     expect(details).not.toHaveTextContent(/Độ ẩm/);
   });
 
+  it("bố cục: khuyến nghị sức khỏe ở trên phần số đo; thang AQI ở cột phải, ngay dưới thẻ Trạm", async () => {
+    mockApi(base());
+    renderPage(<OverviewPage />, "/?station=ST001");
+    const advice = await screen.findByRole("region", { name: "Khuyến nghị về sức khỏe" });
+    const metrics = screen.getByRole("region", { name: "Các thông số đo" });
+    expect(advice.compareDocumentPosition(metrics) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const side = document.querySelector(".ov-side")!;
+    const titles = [...side.querySelectorAll(":scope > section .card__title")].map((h) => h.textContent);
+    expect(titles).toEqual(["Trạm", "Thang AQI Mỹ"]);
+  });
+
   it('cảm biến không có số đo hiển thị "—", không phải 0', async () => {
     mockApi(base());
     renderPage(<OverviewPage />, "/?station=ST001");

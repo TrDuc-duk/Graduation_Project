@@ -62,13 +62,13 @@ test("Thẻ thời tiết: trạng thái trời, gió, UV và lời khuyên; kh�
   expect(box!.x + box!.width).toBeLessThanOrEqual(page.viewportSize()!.width);
 });
 
-test("Nền ảnh thành phố phía sau trang công khai, có ghi nguồn ảnh theo giấy phép", async ({ page }) => {
+test("Nền ảnh hang Sơn Đoòng phía sau trang công khai, có ghi nguồn ảnh theo giấy phép", async ({ page }) => {
   await page.goto("/map");
   const bg = await page.locator(".city-bg").evaluate((el) => getComputedStyle(el).backgroundImage);
-  expect(bg).toMatch(/hanoi-(2400|1200)[^"]*\.webp/);
+  expect(bg).toMatch(/son-doong-(1920|1200)[^"]*\.webp/);
   const credit = page.locator(".site-foot");
-  await expect(credit.getByRole("link", { name: /Hanoi Panoramic – Ilovemcribs/ })).toHaveAttribute("href", /commons\.wikimedia\.org/);
-  await expect(credit.getByRole("link", { name: "CC BY 4.0" })).toBeVisible();
+  await expect(credit.getByRole("link", { name: /Son Doong Cave – Trantuanviet/ })).toHaveAttribute("href", /commons\.wikimedia\.org/);
+  await expect(credit.getByRole("link", { name: "CC BY-SA 4.0" })).toBeVisible();
 });
 
 test("Trạm mô phỏng: nhãn Mô phỏng và dự báo (hoặc thông điệp khi chưa có model)", async ({ page }) => {

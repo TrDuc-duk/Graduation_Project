@@ -180,7 +180,7 @@
       "w": "W",
       "nw": "NW"
     },
-    "photoCredit": "Background photo: {{title}} – {{author}} (Wikimedia Commons)"
+    "photoCredit": "Background photo: {{title}} – {{author}} (Wikimedia Commons), resized and compressed"
   },
   "metrics": {
     "noData": "{{label}}: no data",

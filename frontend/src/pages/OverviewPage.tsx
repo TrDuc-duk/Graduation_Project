@@ -158,11 +158,23 @@ export function OverviewPage() {
         <AqiAlert level={level} source={aqi.source} />
       </div>
 
+      {/* Khuyến nghị sức khỏe ngay dưới cảnh báo, trước số đo: thứ người xem cần nhất */}
+      <Reveal order={0}>
+        <HealthAdvice level={level} stale={isOffline(st)} source={aqi.source} />
+      </Reveal>
+
       <Reveal order={0}>
         <div className="ov-grid">
           <Metrics latest={st.latest} units={st.units} />
           <div className="ov-side">
             <StationInfo station={st} />
+            {levels && (
+              <section className="card" aria-labelledby="scale-title">
+                <h2 id="scale-title" className="card__title">{t("aqi.scale")}</h2>
+                <p className="card__sub">{t("aqi.scaleSub")}</p>
+                <AqiScale levels={levels} current={level} vertical />
+              </section>
+            )}
           </div>
         </div>
       </Reveal>
@@ -185,17 +197,6 @@ export function OverviewPage() {
       )}
 
       <WhoBand pm25={st.latest?.pm25} />
-
-      <Reveal order={2} className="ov-grid ov-grid--even">
-        <HealthAdvice level={level} stale={isOffline(st)} source={aqi.source} />
-        {levels && (
-          <section className="card" aria-labelledby="scale-title">
-            <h2 id="scale-title" className="card__title">{t("aqi.scale")}</h2>
-            <p className="card__sub">{t("aqi.scaleSub")}</p>
-            <AqiScale levels={levels} current={level} vertical />
-          </section>
-        )}
-      </Reveal>
 
       <Reveal order={3}>
         <RankingCard current={st.id} levels={levels} onSelect={select} />
