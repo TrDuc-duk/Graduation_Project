@@ -39,7 +39,7 @@ Mọi bí mật chỉ nằm trong `docker/.env` (và `backend/.env` khi chạy b
 | `ADMIN_USERNAME`, `ADMIN_PASSWORD` | Khi tạo admin | Chỉ `scripts.create_admin` đọc; mật khẩu ≥ 10 ký tự |
 | `DOMAIN`, `LETSENCRYPT_EMAIL`, `PUBLIC_BASE_URL` | VPS | Chứng chỉ Let's Encrypt và địa chỉ công khai; để trống `DOMAIN` khi demo LAN |
 | `ASSISTANT_TOKEN` | Không | Token của `xiaozhi-bridge` cho `/api/v1/assistant`; trống = tắt API trợ lý |
-| `WEATHER_API_KEY`, `WEATHER_CACHE_TTL_S` | Không | OpenWeatherMap cho thẻ thời tiết; trống = ẩn thẻ (503 `WEATHER_DISABLED`) |
+| `WEATHER_ENABLED`, `WEATHER_CACHE_TTL_S` | Không | Thẻ thời tiết lấy từ Open-Meteo (không cần key, máy chủ phải ra được Internet); `false` = ẩn thẻ (503 `WEATHER_DISABLED`) |
 | `DEFAULT_LANGUAGE` | Không | `vi`/`en` khi request không gửi `Accept-Language` |
 | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` | Không | Gửi cảnh báo qua Telegram; thiếu một trong hai thì kênh tắt (tin ghi `skipped`). Bật/tắt và mức gửi chỉnh ở Admin → Cấu hình, nút "Gửi tin thử" kiểm tra token |
 | `ASSISTANT_RATE_LIMIT_PER_MIN` | Không | Số lệnh gọi API trợ lý mỗi phút cho token (mặc định 60; vượt → `RATE_LIMITED`) |
@@ -198,7 +198,7 @@ E2E (Playwright) chạy trên backend test riêng ở cổng 8011, không trỏ 
 # 1. Seed aqi_test (chỉ chấp nhận DB *_test) rồi chạy backend test; giá trị dưới đây chỉ dùng cho test
 cd backend && export PYTHONPATH=.:../ml/ml_xgb MODEL_DIR=../models/xgb SCHEDULER_ENABLED=false \
   GATEWAY_SECRETS=TEST_ONLY_E2E_GATEWAY_KEY PUBLIC_RATE_LIMIT_PER_MIN=100000 LOGIN_RATE_LIMIT_PER_MIN=100000 \
-  REFRESH_RATE_LIMIT_PER_MIN=100000 GATEWAY_KEY_MASTER=TEST_ONLY_GATEWAY_KEY_MASTER_0123456789abcdef \
+  REFRESH_RATE_LIMIT_PER_MIN=100000 GATEWAY_KEY_MASTER=TEST_ONLY_GATEWAY_KEY_MASTER_0123456789abcdef WEATHER_ENABLED=false \
   E2E_ADMIN_PASSWORD=<mật khẩu test> JWT_SECRET=<chuỗi test ≥ 32 ký tự>   # cùng DATABASE_URL aqi_test như trên
 python -m scripts.e2e_seed && uvicorn app.main:app --host 127.0.0.1 --port 8011
 # 2. Ở terminal khác

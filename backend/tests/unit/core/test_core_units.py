@@ -33,11 +33,11 @@ def test_gateway_secrets_split_from_env_string():
 
 def test_m2_settings_defaults_and_cors_split(monkeypatch):
     """Biến mới của M2: mặc định theo backend_design 15.1; CORS_ORIGINS tách theo dấu phẩy."""
-    for key in ("WEATHER_API_KEY", "WEATHER_CACHE_TTL_S", "DEFAULT_LANGUAGE", "MODEL_DIR", "CORS_ORIGINS"):
+    for key in ("WEATHER_ENABLED", "WEATHER_CACHE_TTL_S", "DEFAULT_LANGUAGE", "MODEL_DIR", "CORS_ORIGINS"):
         monkeypatch.delenv(key, raising=False)
     s = Settings(_env_file=None, database_url="x", provision_key="k")
-    assert (s.weather_api_key, s.weather_cache_ttl_s, s.default_language, s.model_dir, s.cors_origins) == (
-        "",
+    assert (s.weather_enabled, s.weather_cache_ttl_s, s.default_language, s.model_dir, s.cors_origins) == (
+        True,
         900,
         "vi",
         "/models/xgb",
