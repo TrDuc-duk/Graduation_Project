@@ -2,7 +2,7 @@ import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { mockApi, renderPage } from "@/test/render";
-import { forecast, OVERVIEW, SCALE, series, station, STATIONS } from "@/test/fixtures";
+import { forecast, OVERVIEW, SCALE, series, station, STATIONS, weather } from "@/test/fixtures";
 import { buildCharts, OverviewPage } from "./OverviewPage";
 
 // ECharts cần canvas thật: thay bằng bản tóm tắt tên chuỗi để kiểm tra dữ liệu đưa vào biểu đồ
@@ -83,6 +83,15 @@ describe("OverviewPage", () => {
     for (const suffix of ["", "/forecast", "/weather", "/series"]) {
       expect(fetchMock.mock.calls.some(([url]) => new URL(url, "http://x").pathname.endsWith(`/stations/ST003${suffix}`))).toBe(true);
     }
+  });
+
+  it("thời tiết lấy được: thẻ thời tiết hiện trạng thái trời, gió và mức UV của trạm", async () => {
+    mockApi(base({ "/public/stations/ST001/weather": weather() }));
+    renderPage(<OverviewPage />, "/?station=ST001");
+    const card = await screen.findByRole("region", { name: "Thời tiết" });
+    expect(card).toHaveTextContent("Mưa nhỏ");
+    expect(card).toHaveTextContent("Hướng Đông Nam");
+    expect(screen.getByTestId("weather-uv")).toHaveTextContent("UV 6Cao");
   });
 
   it('cảm biến không có số đo hiển thị "—", không phải 0', async () => {

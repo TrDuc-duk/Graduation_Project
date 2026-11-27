@@ -107,8 +107,66 @@
   },
   "weather": {
     "title": "Weather",
+    "feelsLike": "Feels like {{value}} °C",
     "wind": "Wind",
-    "observed": "Observed at {{time}} · source OpenWeatherMap"
+    "gusts": "Gusts",
+    "beaufort": "force {{level}}",
+    "from": "From the {{dir}}",
+    "precipitation": "Precipitation",
+    "lastMinutes": "(last {{minutes}} min)",
+    "cloud": "Cloud cover",
+    "uv": "UV {{value}}",
+    "uvNight": "Night time, no UV radiation.",
+    "observed": "Updated at {{time}} · data by",
+    "condition": {
+      "clear": "Sunny",
+      "clear_night": "Clear",
+      "mainly_clear": "Mostly sunny",
+      "mainly_clear_night": "Mostly clear",
+      "partly_cloudy": "Partly cloudy",
+      "overcast": "Overcast",
+      "fog": "Fog",
+      "drizzle": "Drizzle",
+      "light_rain": "Light rain",
+      "rain": "Rain",
+      "heavy_rain": "Heavy rain",
+      "showers": "Rain showers",
+      "snow": "Snow",
+      "thunderstorm": "Thunderstorm",
+      "unknown": "Unknown"
+    },
+    "strength": {
+      "calm": "calm",
+      "light": "light",
+      "moderate": "moderate",
+      "strong": "strong",
+      "gale": "gale",
+      "storm": "storm"
+    },
+    "compass": {
+      "n": "north",
+      "ne": "northeast",
+      "e": "east",
+      "se": "southeast",
+      "s": "south",
+      "sw": "southwest",
+      "w": "west",
+      "nw": "northwest"
+    },
+    "uvLevel": {
+      "low": "Low",
+      "moderate": "Moderate",
+      "high": "High",
+      "very_high": "Very high",
+      "extreme": "Extreme"
+    },
+    "uvAdvice": {
+      "low": "Safe to be outside; sensitive skin may still want sunglasses on bright days.",
+      "moderate": "Seek shade around midday, wear a hat and sunglasses, and use sunscreen.",
+      "high": "Limit sun exposure between 10 am and 4 pm; cover up, wear a hat and use SPF 30+ sunscreen.",
+      "very_high": "Avoid the sun between 10 am and 4 pm; cover up well and reapply sunscreen every 2 hours.",
+      "extreme": "Stay indoors around midday; unprotected skin can burn within minutes."
+    }
   },
   "metrics": {
     "noData": "{{label}}: no data",

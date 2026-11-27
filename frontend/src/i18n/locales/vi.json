@@ -105,8 +105,66 @@
   },
   "weather": {
     "title": "Thời tiết",
+    "feelsLike": "Cảm giác như {{value}} °C",
     "wind": "Gió",
-    "observed": "Quan trắc lúc {{time}} · nguồn OpenWeatherMap"
+    "gusts": "Gió giật",
+    "beaufort": "cấp {{level}}",
+    "from": "Hướng {{dir}}",
+    "precipitation": "Lượng mưa",
+    "lastMinutes": "({{minutes}} phút qua)",
+    "cloud": "Mây che phủ",
+    "uv": "UV {{value}}",
+    "uvNight": "Ban đêm, không có tia UV.",
+    "observed": "Cập nhật lúc {{time}} · dữ liệu",
+    "condition": {
+      "clear": "Trời nắng",
+      "clear_night": "Trời quang",
+      "mainly_clear": "Nắng nhẹ, ít mây",
+      "mainly_clear_night": "Trời quang, ít mây",
+      "partly_cloudy": "Có mây",
+      "overcast": "Nhiều mây, u ám",
+      "fog": "Sương mù",
+      "drizzle": "Mưa phùn",
+      "light_rain": "Mưa nhỏ",
+      "rain": "Mưa vừa",
+      "heavy_rain": "Mưa to",
+      "showers": "Mưa rào",
+      "snow": "Tuyết",
+      "thunderstorm": "Dông, sấm sét",
+      "unknown": "Không rõ"
+    },
+    "strength": {
+      "calm": "lặng gió",
+      "light": "gió nhẹ",
+      "moderate": "gió vừa",
+      "strong": "gió mạnh",
+      "gale": "gió bão",
+      "storm": "bão mạnh"
+    },
+    "compass": {
+      "n": "Bắc",
+      "ne": "Đông Bắc",
+      "e": "Đông",
+      "se": "Đông Nam",
+      "s": "Nam",
+      "sw": "Tây Nam",
+      "w": "Tây",
+      "nw": "Tây Bắc"
+    },
+    "uvLevel": {
+      "low": "Thấp",
+      "moderate": "Trung bình",
+      "high": "Cao",
+      "very_high": "Rất cao",
+      "extreme": "Cực cao"
+    },
+    "uvAdvice": {
+      "low": "Có thể ra ngoài bình thường; người da nhạy cảm vẫn nên đeo kính râm khi trời nắng.",
+      "moderate": "Buổi trưa nên tìm bóng râm, đội mũ rộng vành, đeo kính râm và bôi kem chống nắng.",
+      "high": "Hạn chế ra nắng từ 10 đến 16 giờ; mặc áo dài tay, đội mũ, bôi kem chống nắng SPF 30+.",
+      "very_high": "Tránh ra nắng từ 10 đến 16 giờ; che chắn kỹ và bôi lại kem chống nắng sau mỗi 2 giờ.",
+      "extreme": "Nên ở trong nhà vào giữa trưa; da không che chắn có thể bị bỏng nắng chỉ sau vài phút."
+    }
   },
   "metrics": {
     "noData": "{{label}}: không có dữ liệu",

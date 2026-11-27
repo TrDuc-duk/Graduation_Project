@@ -1789,24 +1789,45 @@ select {
 
 .weather__now {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-3);
 }
 
-.weather__now strong {
+.weather__icon {
+  flex: none;
+  color: var(--info);
+}
+
+.weather__temp {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: var(--space-2);
+}
+
+.weather__temp strong {
   font-size: 1.5rem;
 }
 
-.weather__now span {
+.weather__temp span {
+  font-weight: 600;
+}
+
+.weather__feels,
+.weather__muted {
   color: var(--text-muted);
-  text-transform: capitalize;
+  font-size: 0.85rem;
+  font-weight: 400;
 }
 
 .weather__list {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-2);
+}
+
+.weather__wind {
+  grid-column: 1 / -1;
 }
 
 .weather__list dt {
@@ -1819,7 +1840,41 @@ select {
 
 .weather__list dd {
   font-weight: 600;
+  overflow-wrap: anywhere;
 }
+
+.weather__arrow {
+  display: inline-block;
+  margin-right: 4px;
+  vertical-align: -2px;
+}
+
+/* Khối UV: viền trái theo màu thang UV của WHO, chữ giữ màu thường để đủ tương phản */
+.weather__uv {
+  display: grid;
+  gap: 4px;
+  padding: var(--space-2) var(--space-3);
+  border-left: 4px solid var(--uv-color);
+  border-radius: var(--radius-sm);
+  background: var(--surface-muted);
+  font-size: 0.9rem;
+}
+
+.weather__uv-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.weather__uv-head svg {
+  color: var(--uv-color);
+}
+
+.weather__uv--low { --uv-color: #289500; }
+.weather__uv--moderate { --uv-color: #c9b600; }
+.weather__uv--high { --uv-color: #f85900; }
+.weather__uv--very_high { --uv-color: #d8001d; }
+.weather__uv--extreme { --uv-color: #6b49c8; }
 
 @media (max-width: 1024px) {
   .ov-grid,

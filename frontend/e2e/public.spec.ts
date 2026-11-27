@@ -25,10 +25,36 @@ test("Tổng quan trạm thật: AQI giờ là số chính, AQI tức thời ph�
   await expect(page.getByTestId("aqi-hourly")).toHaveText(/^\d+$/);
   await expect(page.getByTestId("aqi-instant")).toHaveText(/^\d+$/);
   await expect(page.getByRole("status").filter({ hasText: "Trực tiếp" })).toBeVisible();
-  await expect(page.getByText("Thời tiết", { exact: true })).toHaveCount(0); // backend test không có WEATHER_API_KEY → 503
+  await expect(page.getByText("Thời tiết", { exact: true })).toHaveCount(0); // backend test đặt WEATHER_ENABLED=false → 503
   await noHorizontalOverflow(page);
   expect(api.some((u) => u.startsWith("/api/v1/dev/"))).toBe(false);
   expect(api).toContain("/api/v1/stream/public");
+});
+
+test("Thẻ thời tiết: trạng thái trời, gió, UV và lời khuyên; không tràn ngang", async ({ page }) => {
+  // Backend E2E không gọi Open-Meteo thật: giả response của API thời tiết đúng định dạng backend trả
+  await page.route("**/api/v1/public/stations/ST001/weather*", (route) =>
+    route.fulfill({
+      json: {
+        condition: "thunderstorm", is_day: true, temperature: 31.4, apparent_temperature: 37.2, humidity: 82,
+        cloud_cover: 96, precipitation: 3.2, precipitation_minutes: 15, wind_speed: 9.4, wind_gusts: 16.8,
+        wind_direction: 270, uv_index: 8, uv_level: "very_high", observed_at: "2026-10-04T14:15:00+07:00",
+        source: "open-meteo",
+      },
+    }),
+  ); // fmt: skip
+  await page.goto("/?station=ST001");
+  const card = page.getByRole("region", { name: "Thời tiết" });
+  await expect(card).toBeVisible();
+  await expect(card).toContainText("Dông, sấm sét");
+  await expect(card).toContainText("9,4 m/s · cấp 5 (gió vừa)");
+  await expect(card).toContainText("Hướng Tây");
+  await expect(card.getByTestId("weather-uv")).toContainText("Rất cao");
+  await expect(card.getByTestId("weather-uv")).toContainText("Tránh ra nắng từ 10 đến 16 giờ");
+  await card.scrollIntoViewIfNeeded();
+  await noHorizontalOverflow(page);
+  const box = await card.boundingBox();
+  expect(box!.x + box!.width).toBeLessThanOrEqual(page.viewportSize()!.width);
 });
 
 test("Trạm mô phỏng: nhãn Mô phỏng và dự báo (hoặc thông điệp khi chưa có model)", async ({ page }) => {

@@ -1,5 +1,5 @@
 // Dữ liệu mẫu đúng hình dạng API công khai (lấy theo response thật của backend E2E).
-import type { AqiLevel, ForecastOut, Series, StationDetail } from "@/api/publicTypes";
+import type { AqiLevel, ForecastOut, Series, StationDetail, Weather } from "@/api/publicTypes";
 
 const lv = (level: AqiLevel["level"], min: number, max: number, color: string, label: string, tone: AqiLevel["alert"]["tone"]): AqiLevel => ({
   level, min, max, color, soft: "#eeeeee", text_color: "#111111", label, advice: `Khuyến nghị ${label}`,
@@ -54,3 +54,12 @@ export function series(aqi: (number | null)[]): Series {
 
 export const STATIONS = { items: [station(), station({ id: "ST003", name: "Mô phỏng Hồ Tây", is_simulated: true })] };
 export const OVERVIEW = { n_stations: 2, n_online: 1, aqi_avg: 52, most_polluted: null, last_updated_at: null, default_station_id: null };
+
+/** Thời tiết hiện tại tại trạm (dạng response `/public/stations/{code}/weather`). */
+export function weather(over: Partial<Weather> = {}): Weather {
+  return {
+    condition: "light_rain", is_day: true, temperature: 29, apparent_temperature: 33.5, humidity: 78, cloud_cover: 87,
+    precipitation: 0.4, precipitation_minutes: 15, wind_speed: 2.1, wind_gusts: 5.3, wind_direction: 135, uv_index: 6,
+    uv_level: "high", observed_at: "2026-10-04T14:20:00+07:00", source: "open-meteo", ...over,
+  }; // fmt: skip
+}

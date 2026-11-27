@@ -151,13 +151,31 @@ export interface ForecastOut {
   message: string | null;
 }
 
+/** Trạng thái trời (backend chuẩn hóa từ mã thời tiết WMO của Open-Meteo). */
+export type WeatherCondition =
+  | "clear" | "mainly_clear" | "partly_cloudy" | "overcast" | "fog" | "drizzle"
+  | "light_rain" | "rain" | "heavy_rain" | "showers" | "snow" | "thunderstorm" | "unknown";
+
+/** Mức UV theo thang WHO. */
+export type UvLevel = "low" | "moderate" | "high" | "very_high" | "extreme";
+
+/** Thời tiết hiện tại tại tọa độ trạm (Open-Meteo qua backend). Gió tính bằng m/s; hướng gió là hướng gió thổi từ đó tới (độ, 0 = Bắc), theo quy ước khí tượng. */
 export interface Weather {
+  condition: WeatherCondition;
+  is_day: boolean;
   temperature: number | null;
+  apparent_temperature: number | null;
   humidity: number | null;
+  cloud_cover: number | null;
+  precipitation: number | null;
+  precipitation_minutes: number;
   wind_speed: number | null;
-  description: string;
-  icon: string;
+  wind_gusts: number | null;
+  wind_direction: number | null;
+  uv_index: number | null;
+  uv_level: UvLevel | null;
   observed_at: string;
+  source: string;
 }
 
 /** Trạm gần vị trí người dùng (tọa độ không được lưu ở máy chủ). */
