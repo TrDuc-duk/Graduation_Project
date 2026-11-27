@@ -22,7 +22,8 @@ import { NearestStation, useNearestState } from "@/components/stations/NearestSt
 import { RankingCard } from "@/components/stations/RankingCard";
 import { MetricCard } from "@/components/metrics/MetricCard";
 import { Reveal } from "@/components/motion/Reveal";
-import { WeatherCard } from "@/components/weather/WeatherCard";
+import { WeatherDetails } from "@/components/weather/WeatherDetails";
+import { WeatherGlass } from "@/components/weather/WeatherGlass";
 import { isNotFound, useForecast, useScale, useSeries, useStation, useStations, useWeather } from "@/hooks/usePublicData";
 import { useLive } from "@/hooks/usePublicLive";
 import { useStationParam } from "@/hooks/useStationParam";
@@ -144,6 +145,7 @@ export function OverviewPage() {
             {st.latest && t("overview.subLatest", { time: formatDateTime(st.latest.measured_at) })}
           </p>
           <div className="ov-hero__actions">{refreshControl}</div>
+          <WeatherGlass weather={weather.data} />
         </div>
         <AqiCard station={st} aqi={aqi} units={st.units} />
       </section>
@@ -160,11 +162,16 @@ export function OverviewPage() {
         <div className="ov-grid">
           <Metrics latest={st.latest} units={st.units} />
           <div className="ov-side">
-            <WeatherCard weather={weather.data} />
             <StationInfo station={st} />
           </div>
         </div>
       </Reveal>
+
+      {weather.data && (
+        <Reveal order={1}>
+          <WeatherDetails weather={weather.data} stationName={st.name} />
+        </Reveal>
+      )}
 
       {forecast.data && (
         <Reveal order={1}>

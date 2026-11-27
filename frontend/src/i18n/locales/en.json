@@ -106,16 +106,13 @@
     "toastClose": "Close notification"
   },
   "weather": {
-    "title": "Weather",
-    "feelsLike": "Feels like {{value}} °C",
+    "title": "Weather at {{name}}",
     "wind": "Wind",
     "gusts": "Gusts",
     "beaufort": "force {{level}}",
-    "from": "From the {{dir}}",
     "precipitation": "Precipitation",
     "lastMinutes": "(last {{minutes}} min)",
     "cloud": "Cloud cover",
-    "uv": "UV {{value}}",
     "uvNight": "Night time, no UV radiation.",
     "observed": "Updated at {{time}} · data by",
     "condition": {
@@ -166,7 +163,24 @@
       "high": "Limit sun exposure between 10 am and 4 pm; cover up, wear a hat and use SPF 30+ sunscreen.",
       "very_high": "Avoid the sun between 10 am and 4 pm; cover up well and reapply sunscreen every 2 hours.",
       "extreme": "Stay indoors around midday; unprotected skin can burn within minutes."
-    }
+    },
+    "feelsLikeShort": "Feels like",
+    "uvTitle": "UV index",
+    "more": "Weather details",
+    "direction": "Wind direction",
+    "speed": "Wind speed",
+    "actual": "Actual {{value}} °C",
+    "compassShort": {
+      "n": "N",
+      "ne": "NE",
+      "e": "E",
+      "se": "SE",
+      "s": "S",
+      "sw": "SW",
+      "w": "W",
+      "nw": "NW"
+    },
+    "photoCredit": "Background photo: {{title}} – {{author}} (Wikimedia Commons)"
   },
   "metrics": {
     "noData": "{{label}}: no data",

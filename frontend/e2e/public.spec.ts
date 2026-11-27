@@ -25,7 +25,7 @@ test("Tổng quan trạm thật: AQI giờ là số chính, AQI tức thời ph�
   await expect(page.getByTestId("aqi-hourly")).toHaveText(/^\d+$/);
   await expect(page.getByTestId("aqi-instant")).toHaveText(/^\d+$/);
   await expect(page.getByRole("status").filter({ hasText: "Trực tiếp" })).toBeVisible();
-  await expect(page.getByText("Thời tiết", { exact: true })).toHaveCount(0); // backend test đặt WEATHER_ENABLED=false → 503
+  await expect(page.locator(".wx-glass, #weather-details")).toHaveCount(0); // backend test đặt WEATHER_ENABLED=false → 503
   await noHorizontalOverflow(page);
   expect(api.some((u) => u.startsWith("/api/v1/dev/"))).toBe(false);
   expect(api).toContain("/api/v1/stream/public");
@@ -44,17 +44,31 @@ test("Thẻ thời tiết: trạng thái trời, gió, UV và lời khuyên; kh�
     }),
   ); // fmt: skip
   await page.goto("/?station=ST001");
-  const card = page.getByRole("region", { name: "Thời tiết" });
-  await expect(card).toBeVisible();
-  await expect(card).toContainText("Dông, sấm sét");
-  await expect(card).toContainText("9,4 m/s · cấp 5 (gió vừa)");
-  await expect(card).toContainText("Hướng Tây");
-  await expect(card.getByTestId("weather-uv")).toContainText("Rất cao");
-  await expect(card.getByTestId("weather-uv")).toContainText("Tránh ra nắng từ 10 đến 16 giờ");
-  await card.scrollIntoViewIfNeeded();
+  // Khối kính mờ ở đầu trang: nhiệt độ, trạng thái trời, gió, UV; bấm thì xuống mục chi tiết
+  const glass = page.locator(".wx-glass");
+  await expect(glass).toContainText("Dông, sấm sét");
+  await expect(glass).toContainText("9,4 m/s · T");
+  await glass.click();
+  await expect(page).toHaveURL(/#weather-details$/);
+  const details = page.getByRole("region", { name: "Thông số thời tiết tại Trạm Bách Khoa" });
+  await expect(details).toBeInViewport();
+  await expect(details.getByTestId("wx-wind")).toContainText("270° Tây");
+  await expect(details.getByTestId("wx-wind")).toContainText("cấp 5 · gió vừa");
+  await expect(details.getByTestId("weather-uv")).toContainText("Rất cao");
+  await expect(details.getByTestId("weather-uv")).toContainText("Tránh ra nắng từ 10 đến 16 giờ");
+  await expect(details).not.toContainText("Độ ẩm");
   await noHorizontalOverflow(page);
-  const box = await card.boundingBox();
+  const box = await details.boundingBox();
   expect(box!.x + box!.width).toBeLessThanOrEqual(page.viewportSize()!.width);
+});
+
+test("Nền ảnh thành phố phía sau trang công khai, có ghi nguồn ảnh theo giấy phép", async ({ page }) => {
+  await page.goto("/map");
+  const bg = await page.locator(".city-bg").evaluate((el) => getComputedStyle(el).backgroundImage);
+  expect(bg).toMatch(/hanoi-(2400|1200)[^"]*\.webp/);
+  const credit = page.locator(".site-foot");
+  await expect(credit.getByRole("link", { name: /Hanoi Panoramic – Ilovemcribs/ })).toHaveAttribute("href", /commons\.wikimedia\.org/);
+  await expect(credit.getByRole("link", { name: "CC BY 4.0" })).toBeVisible();
 });
 
 test("Trạm mô phỏng: nhãn Mô phỏng và dự báo (hoặc thông điệp khi chưa có model)", async ({ page }) => {

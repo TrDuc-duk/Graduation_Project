@@ -29,3 +29,15 @@ export function compass(degrees: number): Compass {
   const index = Math.round((((degrees % 360) + 360) % 360) / 45) % 8;
   return COMPASS[index];
 }
+
+/** Khóa i18n tên trạng thái trời; trời quang/ít mây ban đêm dùng tên riêng ("trời quang" thay vì "nắng"). */
+export function conditionKey(condition: string, isDay: boolean): string {
+  const night = !isDay && (condition === "clear" || condition === "mainly_clear");
+  return `weather.condition.${condition}${night ? "_night" : ""}`;
+}
+
+/** m/s → km/h (làm tròn số nguyên). */
+export const kmh = (speed: number) => Math.round(speed * 3.6);
+
+/** Vị trí điểm đánh dấu trên thanh UV (0–100 %): thang WHO 0 → 11+, quá 11 thì nằm ở cuối thanh. */
+export const uvPercent = (uv: number) => (Math.min(Math.max(uv, 0), 11) / 11) * 100;

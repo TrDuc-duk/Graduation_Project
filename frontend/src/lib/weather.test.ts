@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { beaufort, compass, windStrength } from "./weather";
+import { beaufort, compass, conditionKey, kmh, uvPercent, windStrength } from "./weather";
 
 describe("hiển thị gió", () => {
   it("cấp Beaufort theo ngưỡng m/s (ranh giới thuộc cấp trên)", () => {
@@ -18,5 +18,22 @@ describe("hiển thị gió", () => {
     expect([0, 22, 23, 90, 135, 180, 225, 270, 315, 337, 338, 359, 360, -45, 405].map(compass)).toEqual([
       "n", "n", "ne", "e", "se", "s", "sw", "w", "nw", "nw", "n", "n", "n", "nw", "ne",
     ]); // fmt: skip
+  });
+
+  it("đổi m/s sang km/h", () => {
+    expect([0, 2.1, 9.4, 32.7].map(kmh)).toEqual([0, 8, 34, 118]);
+  });
+});
+
+describe("hiển thị trạng thái trời và UV", () => {
+  it("trời quang/ít mây ban đêm dùng tên riêng; trạng thái khác giữ nguyên", () => {
+    expect(conditionKey("clear", true)).toBe("weather.condition.clear");
+    expect(conditionKey("clear", false)).toBe("weather.condition.clear_night");
+    expect(conditionKey("mainly_clear", false)).toBe("weather.condition.mainly_clear_night");
+    expect(conditionKey("rain", false)).toBe("weather.condition.rain");
+  });
+
+  it("vị trí trên thanh UV: 0 → đầu, 11 trở lên → cuối, số âm → đầu", () => {
+    expect([0, 5.5, 11, 14, -1].map(uvPercent)).toEqual([0, 50, 100, 100, 0]);
   });
 });

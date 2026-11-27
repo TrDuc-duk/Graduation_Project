@@ -43,7 +43,8 @@ describe("OverviewPage", () => {
     expect(screen.getByText("Trung bình", { selector: ".aqi-card__level .swap__value" })).toBeInTheDocument();
     expect(screen.getByText("Cảnh báo Trung bình")).toBeInTheDocument();
     expect(screen.getByText("Khuyến nghị Trung bình")).toBeInTheDocument();
-    expect(screen.queryByText("Thời tiết")).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: /^Thông số thời tiết/ })).not.toBeInTheDocument();
+    expect(document.querySelector(".wx-glass")).toBeNull();
     expect(screen.getAllByText("Cập nhật trực tiếp khi có số đo mới").length).toBeGreaterThan(0);
   });
 
@@ -85,13 +86,15 @@ describe("OverviewPage", () => {
     }
   });
 
-  it("thời tiết lấy được: thẻ thời tiết hiện trạng thái trời, gió và mức UV của trạm", async () => {
+  it("thời tiết lấy được: khối kính mờ ở đầu trang và mục thông số thời tiết của trạm (không có độ ẩm)", async () => {
     mockApi(base({ "/public/stations/ST001/weather": weather() }));
     renderPage(<OverviewPage />, "/?station=ST001");
-    const card = await screen.findByRole("region", { name: "Thời tiết" });
-    expect(card).toHaveTextContent("Mưa nhỏ");
-    expect(card).toHaveTextContent("Hướng Đông Nam");
-    expect(screen.getByTestId("weather-uv")).toHaveTextContent("UV 6Cao");
+    const glass = await screen.findByRole("link", { name: /Mưa nhỏ/ });
+    expect(glass).toHaveAttribute("href", "#weather-details");
+    const details = await screen.findByRole("region", { name: /^Thông số thời tiết tại / });
+    expect(details).toHaveTextContent("135° Đông Nam");
+    expect(screen.getByTestId("weather-uv")).toHaveTextContent("6 Cao");
+    expect(details).not.toHaveTextContent(/Độ ẩm/);
   });
 
   it('cảm biến không có số đo hiển thị "—", không phải 0', async () => {

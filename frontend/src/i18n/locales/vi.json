@@ -104,16 +104,13 @@
     "toastClose": "Đóng thông báo"
   },
   "weather": {
-    "title": "Thời tiết",
-    "feelsLike": "Cảm giác như {{value}} °C",
+    "title": "Thông số thời tiết tại {{name}}",
     "wind": "Gió",
     "gusts": "Gió giật",
     "beaufort": "cấp {{level}}",
-    "from": "Hướng {{dir}}",
     "precipitation": "Lượng mưa",
     "lastMinutes": "({{minutes}} phút qua)",
     "cloud": "Mây che phủ",
-    "uv": "UV {{value}}",
     "uvNight": "Ban đêm, không có tia UV.",
     "observed": "Cập nhật lúc {{time}} · dữ liệu",
     "condition": {
@@ -164,7 +161,24 @@
       "high": "Hạn chế ra nắng từ 10 đến 16 giờ; mặc áo dài tay, đội mũ, bôi kem chống nắng SPF 30+.",
       "very_high": "Tránh ra nắng từ 10 đến 16 giờ; che chắn kỹ và bôi lại kem chống nắng sau mỗi 2 giờ.",
       "extreme": "Nên ở trong nhà vào giữa trưa; da không che chắn có thể bị bỏng nắng chỉ sau vài phút."
-    }
+    },
+    "feelsLikeShort": "Cảm giác như",
+    "uvTitle": "Chỉ số UV",
+    "more": "Chi tiết thời tiết",
+    "direction": "Hướng gió",
+    "speed": "Tốc độ gió",
+    "actual": "Nhiệt độ thực {{value}} °C",
+    "compassShort": {
+      "n": "B",
+      "ne": "ĐB",
+      "e": "Đ",
+      "se": "ĐN",
+      "s": "N",
+      "sw": "TN",
+      "w": "T",
+      "nw": "TB"
+    },
+    "photoCredit": "Ảnh nền: {{title}} – {{author}} (Wikimedia Commons)"
   },
   "metrics": {
     "noData": "{{label}}: không có dữ liệu",

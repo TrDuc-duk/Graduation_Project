@@ -1781,100 +1781,389 @@ select {
   text-align: center;
 }
 
-/* Thời tiết */
-.weather {
+/* ---------- nền ảnh thành phố cho trang công khai ---------- */
+.public-shell {
+  position: relative;
+  isolation: isolate;
+  min-height: 100vh;
+}
+
+/* Lớp cố định phía sau nội dung (không dùng background-attachment: fixed vì giật trên iOS); lớp phủ sáng giữ chữ dễ đọc */
+.city-bg {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background:
+    linear-gradient(180deg, rgb(248 250 252 / 0.35) 0%, rgb(248 250 252 / 0.62) 55%, rgb(248 250 252 / 0.78) 100%),
+    url("../assets/backgrounds/hanoi-2400.webp") center 65% / cover no-repeat,
+    #dfe7ef;
+}
+
+@media (max-width: 900px) {
+  .city-bg {
+    background:
+      linear-gradient(180deg, rgb(248 250 252 / 0.35) 0%, rgb(248 250 252 / 0.62) 55%, rgb(248 250 252 / 0.78) 100%),
+      url("../assets/backgrounds/hanoi-1200.webp") 30% 70% / cover no-repeat,
+      #dfe7ef;
+  }
+}
+
+.public-shell .appbar {
+  background: rgb(255 255 255 / 0.82);
+  backdrop-filter: blur(14px) saturate(1.3);
+}
+
+/* Thẻ nội dung thành kính mờ: đủ đục để chữ đọc rõ trên ảnh */
+.public-shell .card {
+  border-color: rgb(255 255 255 / 0.7);
+  background: rgb(255 255 255 / 0.86);
+  backdrop-filter: blur(12px) saturate(1.2);
+}
+
+.public-shell .ov-hero {
+  border: 1px solid rgb(255 255 255 / 0.6);
+  background:
+    radial-gradient(ellipse 70% 90% at 85% 10%, var(--lvl-soft), transparent 70%),
+    rgb(255 255 255 / 0.58);
+  backdrop-filter: blur(10px) saturate(1.2);
+}
+
+.public-shell .section__head h2,
+.public-shell .section__sub {
+  text-shadow: 0 0 12px rgb(255 255 255 / 0.9), 0 0 2px rgb(255 255 255 / 0.9);
+}
+
+.site-foot {
+  max-width: var(--content-w);
+  margin: 0 auto;
+  padding: 0 var(--space-4) var(--space-6);
+  color: var(--text-muted);
+  font-size: 0.75rem;
+  text-align: right;
+}
+
+.site-foot a {
+  color: inherit;
+}
+
+/* ---------- thời tiết ---------- */
+.wx-icon {
+  flex: none;
+  overflow: visible;
+}
+
+.wx-rays {
+  animation: wx-spin 24s linear infinite;
+}
+
+.wx-drop {
+  animation: wx-fall 1.4s ease-in infinite;
+}
+
+@keyframes wx-spin {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes wx-fall {
+  0% { opacity: 0; transform: translateY(-3px); }
+  30% { opacity: 1; }
+  100% { opacity: 0; transform: translateY(5px); }
+}
+
+/* Khối kính mờ trong phần đầu trang (kiểu widget thời tiết): bấm để xuống mục chi tiết */
+.wx-glass {
+  display: grid;
+  gap: var(--space-3);
+  max-width: 440px;
+  margin-top: var(--space-5);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid rgb(255 255 255 / 0.7);
+  border-radius: var(--radius);
+  background: rgb(255 255 255 / 0.5);
+  backdrop-filter: blur(12px);
+  color: var(--text);
+  text-decoration: none;
+  transition: background 0.2s var(--ease), box-shadow 0.2s var(--ease);
+}
+
+.wx-glass:hover {
+  background: rgb(255 255 255 / 0.72);
+  box-shadow: var(--shadow);
+}
+
+.wx-glass__now {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+
+.wx-glass__temp {
+  font-size: 2rem;
+  line-height: 1;
+  letter-spacing: -0.02em;
+}
+
+.wx-glass__cond {
+  font-weight: 600;
+}
+
+.wx-glass__row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border-top: 1px solid rgb(15 23 42 / 0.08);
+  padding-top: var(--space-2);
+}
+
+.wx-glass__row > div {
+  min-width: 0;
+  padding: 0 var(--space-2);
+}
+
+.wx-glass__row > div + div {
+  border-left: 1px solid rgb(15 23 42 / 0.1);
+}
+
+.wx-glass__row dt {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--text-muted);
+  font-size: 0.75rem;
+}
+
+.wx-glass__row dd {
+  font-weight: 700;
+  font-size: 0.9rem;
+  overflow-wrap: anywhere;
+}
+
+.wx-glass__more {
+  justify-self: end;
+  color: var(--info);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+/* Mục "Thông số thời tiết": lưới ô 4 cột (gió và UV chiếm 2 cột) */
+.wx {
+  scroll-margin-top: calc(var(--appbar-h) + var(--space-4));
+}
+
+.wx__now {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-3) var(--space-1) var(--space-1);
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.75);
+}
+
+.wx__now strong {
+  font-size: 1.2rem;
+}
+
+.wx__grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+.wx-tile {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+  min-width: 0;
+  padding: var(--space-4);
+  border: 1px solid rgb(255 255 255 / 0.7);
+  border-radius: var(--radius);
+  background: rgb(255 255 255 / 0.86);
+  backdrop-filter: blur(12px) saturate(1.2);
+  box-shadow: var(--shadow);
+}
+
+.wx-tile h3,
+.wx-tile__pairs dt {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-muted);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.wx-tile__value {
+  font-size: 1.7rem;
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+}
+
+.wx-tile__value small {
+  color: var(--text-muted);
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.wx-tile__note {
+  color: var(--text-muted);
+  font-size: 0.85rem;
+}
+
+.wx-tile--wind {
+  grid-column: span 2;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.wx-tile__pairs {
   display: grid;
   gap: var(--space-3);
 }
 
-.weather__now {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
+.wx-tile__pairs dd {
+  font-size: 1.25rem;
+  font-weight: 700;
 }
 
-.weather__icon {
-  flex: none;
-  color: var(--info);
-}
-
-.weather__temp {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  column-gap: var(--space-2);
-}
-
-.weather__temp strong {
-  font-size: 1.5rem;
-}
-
-.weather__temp span {
+.wx-tile__pairs dd span {
+  color: var(--text-muted);
+  font-size: 0.9rem;
   font-weight: 600;
 }
 
-.weather__feels,
-.weather__muted {
-  color: var(--text-muted);
+.wx-tile__pairs dd.wx-tile__note {
   font-size: 0.85rem;
   font-weight: 400;
 }
 
-.weather__list {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-2);
+.wx-compass {
+  flex: none;
 }
 
-.weather__wind {
-  grid-column: 1 / -1;
+.wx-compass__ring {
+  fill: rgb(241 245 249 / 0.9);
+  stroke: #cbd5e1;
+  stroke-width: 1.5;
 }
 
-.weather__list dt {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  color: var(--text-muted);
-  font-size: 0.8rem;
+.wx-compass__tick {
+  stroke: #94a3b8;
+  stroke-width: 1.5;
+  stroke-linecap: round;
 }
 
-.weather__list dd {
-  font-weight: 600;
-  overflow-wrap: anywhere;
+.wx-compass__label {
+  fill: var(--text-muted);
+  font-size: 11px;
+  font-weight: 700;
 }
 
-.weather__arrow {
-  display: inline-block;
-  margin-right: 4px;
-  vertical-align: -2px;
+.wx-compass__needle {
+  stroke: var(--info);
+  stroke-width: 2.5;
+  stroke-linecap: round;
 }
 
-/* Khối UV: viền trái theo màu thang UV của WHO, chữ giữ màu thường để đủ tương phản */
-.weather__uv {
-  display: grid;
-  gap: 4px;
-  padding: var(--space-2) var(--space-3);
-  border-left: 4px solid var(--uv-color);
-  border-radius: var(--radius-sm);
-  background: var(--surface-muted);
+.wx-compass__head {
+  fill: var(--info);
+}
+
+.wx-compass__from {
+  fill: #f59e0b;
+}
+
+.wx-compass__hub {
+  fill: #fff;
+  stroke: #cbd5e1;
+}
+
+.wx-compass__hub-text {
+  fill: var(--text);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.wx-meter {
+  height: 6px;
+  margin-top: 4px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: #e2e8f0;
+}
+
+.wx-meter span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #bae6fd, #64748b);
+}
+
+/* Ô UV: thanh màu theo thang WHO (xanh → vàng → cam → đỏ → tím), điểm đánh dấu ở chỉ số hiện tại */
+.wx-tile--uv {
+  grid-column: span 2;
+  border-left: 5px solid var(--uv-color);
+}
+
+.wx-tile--uv-low { --uv-color: #289500; }
+.wx-tile--uv-moderate { --uv-color: #c9b600; }
+.wx-tile--uv-high { --uv-color: #f85900; }
+.wx-tile--uv-very_high { --uv-color: #d8001d; }
+.wx-tile--uv-extreme { --uv-color: #6b49c8; }
+
+.wx-uv-level {
+  margin-left: 4px;
+  color: var(--uv-color);
+  font-size: 1rem;
+}
+
+.wx-uvbar {
+  position: relative;
+  height: 8px;
+  margin: 6px 0 4px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #289500 0%, #289500 18%, #f7e400 27%, #f7e400 45%, #f85900 55%, #f85900 64%,
+      #d8001d 73%, #d8001d 91%, #6b49c8 100%);
+}
+
+.wx-uvbar__mark {
+  position: absolute;
+  top: 50%;
+  width: 16px;
+  height: 16px;
+  border: 3px solid #fff;
+  border-radius: 50%;
+  background: var(--uv-color);
+  box-shadow: 0 1px 4px rgb(15 23 42 / 0.35);
+  transform: translate(-50%, -50%);
+}
+
+.wx-tile__advice {
   font-size: 0.9rem;
 }
 
-.weather__uv-head {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
+@media (max-width: 900px) {
+  .wx__grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
-.weather__uv-head svg {
-  color: var(--uv-color);
-}
+@media (max-width: 480px) {
+  .wx-tile--wind {
+    grid-template-columns: 1fr;
+    justify-items: center;
+    text-align: center;
+  }
 
-.weather__uv--low { --uv-color: #289500; }
-.weather__uv--moderate { --uv-color: #c9b600; }
-.weather__uv--high { --uv-color: #f85900; }
-.weather__uv--very_high { --uv-color: #d8001d; }
-.weather__uv--extreme { --uv-color: #6b49c8; }
+  .wx-tile__pairs dt {
+    justify-content: center;
+  }
+
+  .wx-glass__row > div {
+    padding: 0 6px;
+  }
+}
 
 @media (max-width: 1024px) {
   .ov-grid,
@@ -2060,6 +2349,13 @@ select {
 
   .chart__canvas {
     height: 260px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wx-rays,
+  .wx-drop {
+    animation: none;
   }
 }
 
