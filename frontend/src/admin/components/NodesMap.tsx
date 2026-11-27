@@ -4,8 +4,8 @@ import { useEffect, useMemo, useRef } from "react";
 import { useNavigate } from "react-router";
 import type { AdminNode } from "@/admin/api/types";
 import { CONNECTIVITY, NODE_STATUS } from "@/admin/lib/labels";
+import { addBaseTiles } from "@/lib/mapTiles";
 
-const TILES = import.meta.env.VITE_MAP_TILE_URL ?? "https://{s}.tile.openstreetmap.fr/hot/{z}/{x}/{y}.png";
 const COLOR: Record<string, string> = { online: "#15803d", offline: "#b91c1c", unknown: "#64748b" };
 
 /** Bản đồ node có tọa độ: màu theo kết nối (kèm nhãn trong tooltip), bấm điểm để mở chi tiết node. */
@@ -16,7 +16,7 @@ export function NodesMap({ nodes }: { nodes: AdminNode[] }) {
   useEffect(() => {
     if (!boxRef.current) return;
     const map = L.map(boxRef.current).setView([21.0285, 105.8542], 11);
-    L.tileLayer(TILES, { maxZoom: 19, attribution: "© OpenStreetMap" }).addTo(map);
+    addBaseTiles(map);
     const pts: L.LatLngTuple[] = [];
     for (const n of placed) {
       const p: L.LatLngTuple = [n.latitude!, n.longitude!];

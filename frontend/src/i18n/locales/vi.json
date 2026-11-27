@@ -350,7 +350,6 @@
     "noStationsBody": "Trạm xuất hiện trên bản đồ khi được duyệt và có tọa độ.",
     "listTitle": "Các trạm quan trắc",
     "listSub": "Xếp theo AQI giờ, cao nhất ở đầu · bấm một trạm để xem trên bản đồ",
-    "attribution": "Kiểu HOT, máy chủ",
     "zoomIn": "Phóng to",
     "zoomOut": "Thu nhỏ",
     "markerTitle": "{{code}} {{name}}: AQI giờ {{aqi}}",

@@ -11,15 +11,11 @@ import type { AqiLevel, StationOut } from "@/api/publicTypes";
 import { isOffline, levelByKey } from "@/lib/aqi";
 import i18n from "@/i18n";
 import { EMPTY, formatDateTime, formatNumber, formatTime } from "@/lib/format";
+import { addBaseTiles } from "@/lib/mapTiles";
 
 // Khung nhìn mặc định khi chưa trạm nào có tọa độ: toàn Việt Nam
 const VIETNAM: L.LatLngTuple = [16.2, 106.3];
 const VIETNAM_ZOOM = 5;
-// Tile nền từ dữ liệu OpenStreetMap, kiểu HOT (màu dịu) do OpenStreetMap France phục vụ, không cần khóa API.
-// tile.openstreetmap.org bị DNS mạng dev chặn; có thể đổi nguồn tile qua biến VITE_MAP_TILE_URL khi build.
-const TILES = import.meta.env.VITE_MAP_TILE_URL ?? "https://{s}.tile.openstreetmap.fr/hot/{z}/{x}/{y}.png";
-const tileCredit = () =>
-  `© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> · ${i18n.t("map.attribution")} <a href="https://www.openstreetmap.fr/">OSM France</a>`;
 
 interface Props {
   stations: StationOut[];
@@ -84,7 +80,7 @@ export function StationMap({ stations, levels, selectedId, onSelect }: Props) {
   useEffect(() => {
     if (!boxRef.current) return;
     const map = L.map(boxRef.current, { zoomControl: false }).setView(VIETNAM, VIETNAM_ZOOM);
-    L.tileLayer(TILES, { maxZoom: 19, attribution: tileCredit() }).addTo(map);
+    addBaseTiles(map); // tile nền, tự chuyển nguồn khi nguồn đầu lỗi (lib/mapTiles)
     L.control.zoom({ position: "bottomright", zoomInTitle: i18n.t("map.zoomIn"), zoomOutTitle: i18n.t("map.zoomOut") }).addTo(map);
     map.attributionControl.setPrefix(false);
     layerRef.current = L.layerGroup().addTo(map);

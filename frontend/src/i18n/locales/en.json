@@ -354,7 +354,6 @@
     "noStationsBody": "Stations appear on the map once approved and located.",
     "listTitle": "Monitoring stations",
     "listSub": "Sorted by hourly AQI, highest first · click a station to see it on the map",
-    "attribution": "HOT style, server",
     "zoomIn": "Zoom in",
     "zoomOut": "Zoom out",
     "markerTitle": "{{code}} {{name}}: hourly AQI {{aqi}}",

@@ -3,9 +3,9 @@ import L from "leaflet";
 import { useEffect, useId, useRef, useState } from "react";
 import { Input } from "./ui/input";
 import { Label } from "./ui/label";
+import { addBaseTiles } from "@/lib/mapTiles";
 
 const DEFAULT_CENTER: L.LatLngTuple = [21.0285, 105.8542]; // Hà Nội
-const TILES = import.meta.env.VITE_MAP_TILE_URL ?? "https://{s}.tile.openstreetmap.fr/hot/{z}/{x}/{y}.png";
 
 /** Ô nhập → số; trống → null; không phải số → NaN (form báo tọa độ không hợp lệ). Dấu phẩy thập phân cũng nhận. */
 function parse(text: string): number | null {
@@ -34,7 +34,7 @@ export function LocationPicker({ value, onChange }: { value: LatLng; onChange: (
     if (!boxRef.current) return;
     const start: L.LatLngTuple = value.lat != null && value.lng != null ? [value.lat, value.lng] : DEFAULT_CENTER;
     const map = L.map(boxRef.current, { zoomControl: true }).setView(start, value.lat != null ? 15 : 12);
-    L.tileLayer(TILES, { maxZoom: 19, attribution: "© OpenStreetMap" }).addTo(map);
+    addBaseTiles(map);
     map.on("click", (e: L.LeafletMouseEvent) =>
       onChangeRef.current({ lat: Number(e.latlng.lat.toFixed(6)), lng: Number(e.latlng.lng.toFixed(6)) }),
     );
