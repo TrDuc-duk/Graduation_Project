@@ -1,10 +1,9 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Activity, Cloud, CloudFog, Droplets, MapPinned, RadioTower, Thermometer, Wind } from "lucide-react";
+import { Activity, Cloud, CloudFog, Droplets, MapPinned, RadioTower, Thermometer, TriangleAlert, Wind } from "lucide-react";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { fetchOverview, publicKeys } from "@/api/public";
 import type { AqiLevel, ForecastOut, LatestOut, Series, StationDetail } from "@/api/publicTypes";
-import { AqiAlert } from "@/components/aqi/AqiAlert";
 import { AqiCard } from "@/components/aqi/AqiCard";
 import { AqiScale } from "@/components/aqi/AqiScale";
 import { AqiToast } from "@/components/aqi/AqiToast";
@@ -133,21 +132,21 @@ export function OverviewPage() {
   const level = aqi.level;
   return (
     <main className="overview">
-      <section className="ov-hero" style={{ "--lvl-soft": level?.soft ?? "var(--surface-muted)" } as React.CSSProperties}>
+      <section className="ov-hero">
         <div className="ov-hero__text">
           <p className="ov-hero__crumbs">
             {t("overview.crumbs")} / {st.district ?? "—"} / <strong>{st.id}</strong>
             {st.is_simulated && <span className="tag tag--sim">{t("common.simulated")}</span>}
+            <OfflineChip station={st} />
           </p>
           <h1>{t("overview.heading", { name: st.name })}</h1>
           <p className="ov-hero__sub">
             {aqi.source === "instant" ? t("overview.subInstant") : t("overview.subHourly")}
             {st.latest && t("overview.subLatest", { time: formatDateTime(st.latest.measured_at) })}
           </p>
-          <div className="ov-hero__actions">{refreshControl}</div>
-          <WeatherGlass weather={weather.data} />
         </div>
-        <AqiCard station={st} aqi={aqi} units={st.units} />
+        <div className="ov-hero__actions">{refreshControl}</div>
+        <AqiCard station={st} aqi={aqi} units={st.units} levels={levels} aside={weather.data && <WeatherGlass weather={weather.data} />} />
       </section>
 
       {picker}
@@ -155,7 +154,6 @@ export function OverviewPage() {
       <AqiToast station={st.id} stationName={st.name} level={levelByKey(levels, st.hourly?.level)} />
       <div className="banners" aria-live="polite">
         <Banners station={st} offline={station.isRefetchError} lastSuccessAt={updatedAt} />
-        <AqiAlert level={level} source={aqi.source} />
       </div>
 
       {/* Khuyến nghị sức khỏe ngay dưới cảnh báo, trước số đo: thứ người xem cần nhất */}
@@ -169,7 +167,7 @@ export function OverviewPage() {
           <div className="ov-side">
             <StationInfo station={st} />
             {levels && (
-              <section className="card" aria-labelledby="scale-title">
+              <section className="card ov-scale" aria-labelledby="scale-title">
                 <h2 id="scale-title" className="card__title">{t("aqi.scale")}</h2>
                 <p className="card__sub">{t("aqi.scaleSub")}</p>
                 <AqiScale levels={levels} current={level} vertical />
@@ -209,20 +207,34 @@ export function OverviewPage() {
   );
 }
 
-/** Dải trạng thái: mất kết nối máy chủ, trạm mất kết nối (số liệu cũ), chưa có số đo, trạm mô phỏng. */
-function Banners({ station, offline, lastSuccessAt }: { station: StationDetail; offline: boolean; lastSuccessAt: Date | null }) {
+/** Nhãn nhỏ "Trạm mất kết nối" cạnh mã trạm ở đầu trang (thay dải cảnh báo to); chi tiết hiện khi rê chuột và
+ *  được đọc cho trình đọc màn hình. Chỉ hiện khi trạm thật mất kết nối và đã từng có số đo. */
+function OfflineChip({ station }: { station: StationDetail }) {
   const { t } = useTranslation();
   const { freshness, latest } = station;
+  if (!isOffline(station) || !latest) return null;
+  const detail = t("overview.stationOfflineBody", {
+    time: formatDateTime(freshness.last_received_at ?? latest.measured_at),
+    age: formatAge(freshness.age_s),
+  });
+  return (
+    <span className="status-chip status-chip--warn" title={detail}>
+      <TriangleAlert size={13} aria-hidden="true" />
+      {t("overview.stationOffline")} · {formatAge(freshness.age_s)}
+      <span className="sr-only">. {detail}</span>
+    </span>
+  );
+}
+
+/** Dải trạng thái: mất kết nối máy chủ, chưa có số đo, trạm mô phỏng (trạm mất kết nối là nhãn nhỏ ở đầu trang). */
+function Banners({ station, offline, lastSuccessAt }: { station: StationDetail; offline: boolean; lastSuccessAt: Date | null }) {
+  const { t } = useTranslation();
+  const { latest } = station;
   return (
     <>
       {offline && (
         <StatusBanner tone="offline" title={t("common.serverOffline")}>
           {t("common.serverOfflineBody", { time: lastSuccessAt ? formatDateTime(lastSuccessAt) : "—" })}
-        </StatusBanner>
-      )}
-      {isOffline(station) && latest && (
-        <StatusBanner tone="warning" title={t("overview.stationOffline")}>
-          {t("overview.stationOfflineBody", { time: formatDateTime(freshness.last_received_at ?? latest.measured_at), age: formatAge(freshness.age_s) })}
         </StatusBanner>
       )}
       {!latest && (

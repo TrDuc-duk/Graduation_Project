@@ -32,16 +32,17 @@ describe("OverviewPage", () => {
     expect(screen.getByLabelText("Đang tải dữ liệu")).toBeInTheDocument();
   });
 
-  it("AQI giờ là số chính, AQI tức thời là số phụ; màu và cảnh báo theo thang backend; thời tiết 503 bị ẩn", async () => {
+  it("AQI giờ là số chính, AQI tức thời là số phụ; màu theo thang backend; không còn dải cảnh báo; thời tiết 503 bị ẩn", async () => {
     mockApi(base());
     renderPage(<OverviewPage />, "/?station=ST001");
     expect(await screen.findByTestId("aqi-hourly")).toHaveTextContent("52");
     expect(screen.getByTestId("aqi-instant")).toHaveTextContent("30");
     expect(screen.getByTestId("aqi-current")).toHaveTextContent("52");
-    expect(screen.getByLabelText("Chỉ số chất lượng không khí").querySelector(".aqi-card__head"))
-      .toHaveStyle({ background: SCALE.items[1].color });
+    const card = screen.getByLabelText("Chỉ số chất lượng không khí");
+    expect(card.style.getPropertyValue("--lvl")).toBe(SCALE.items[1].color);
     expect(screen.getByText("Trung bình", { selector: ".aqi-card__level .swap__value" })).toBeInTheDocument();
-    expect(screen.getByText("Cảnh báo Trung bình")).toBeInTheDocument();
+    expect(card.querySelector(".aqi-bar__mark")).not.toBeNull();
+    expect(screen.queryByText("Cảnh báo Trung bình")).not.toBeInTheDocument();
     expect(screen.getByText("Khuyến nghị Trung bình")).toBeInTheDocument();
     expect(screen.queryByRole("region", { name: /^Thông số thời tiết/ })).not.toBeInTheDocument();
     expect(document.querySelector(".wx-glass")).toBeNull();
@@ -115,16 +116,20 @@ describe("OverviewPage", () => {
     expect(tvoc).toHaveTextContent("—");
   });
 
-  it("trạm mất kết nối: dải cảnh báo kèm thời điểm cập nhật cuối, thẻ AQI ghi số liệu cũ", async () => {
+  it("trạm mất kết nối: nhãn nhỏ cạnh mã trạm (chi tiết khi rê chuột), không còn dải cảnh báo to; thẻ AQI ghi số liệu cũ", async () => {
     mockApi(base({ "/public/stations/ST001": station({ online: false }) }));
     renderPage(<OverviewPage />, "/?station=ST001");
-    expect(await screen.findByText("Trạm mất kết nối")).toBeInTheDocument();
+    const chip = (await screen.findByText(/Trạm mất kết nối/)).closest(".status-chip")!;
+    expect(chip).not.toBeNull();
+    expect(chip.closest(".ov-hero__crumbs")).not.toBeNull();
+    expect(chip.getAttribute("title")).toMatch(/^Cập nhật lần cuối .+ Các giá trị bên dưới là số đo cuối cùng\.$/);
+    expect(document.querySelector(".banner")?.textContent ?? "").not.toMatch(/Trạm mất kết nối/);
     expect(screen.getByText("Số liệu cũ")).toBeInTheDocument();
   });
 
   it.each([
     [0, "good"], [59, "moderate"], [120, "usg"], [170, "unhealthy"], [250, "very_unhealthy"], [350, "hazardous"],
-  ] as const)("chưa có AQI giờ: AQI tức thời %s đồng bộ số chính, màu, cảnh báo, khuyến nghị và thang", async (value, key) => {
+  ] as const)("chưa có AQI giờ: AQI tức thời %s đồng bộ số chính, màu, khuyến nghị và thang", async (value, key) => {
     const level = SCALE.items.find((l) => l.level === key)!;
     mockApi(base({ "/public/stations/ST001": station({ hourly: null, latest: { ...station().latest!, aqi_instant: value } }) }));
     renderPage(<OverviewPage />, "/?station=ST001");
@@ -132,13 +137,11 @@ describe("OverviewPage", () => {
     expect(screen.getByTestId("aqi-hourly")).toHaveTextContent("—");
     const card = screen.getByLabelText("Chỉ số chất lượng không khí");
     expect(card).not.toHaveClass("aqi-card--empty");
-    expect(card.querySelector(".aqi-card__head")).toHaveStyle({ background: level.color, color: level.text_color });
+    expect(card.style.getPropertyValue("--lvl")).toBe(level.color);
+    expect(card.style.getPropertyValue("--lvl-text")).toBe(level.text_color);
     expect(within(card).getByText("AQI tức thời")).toBeInTheDocument();
     expect(within(card).getByText(level.label)).toBeInTheDocument();
-    const alert = screen.getByText(level.alert.title).closest(".banner");
-    expect(alert).toHaveStyle({ background: level.soft, color: level.text_color, borderColor: level.color });
-    expect(alert).toHaveTextContent(`Theo AQI tức thời (${level.label})`);
-    expect(alert).not.toHaveTextContent("AQI giờ");
+    expect(screen.queryByText(level.alert.title)).not.toBeInTheDocument(); // dải cảnh báo theo mức đã bỏ
     expect(screen.getByText(level.advice, { exact: true })).toBeInTheDocument();
     expect(screen.getByText("Tham khảo theo AQI tức thời; chưa có AQI giờ.")).toBeInTheDocument();
     const scale = screen.getByRole("list", { name: "Thang AQI Mỹ" });
@@ -206,7 +209,7 @@ describe("OverviewPage", () => {
     renderPage(<OverviewPage />, "/?station=ST003");
     expect(await screen.findByText("Trạm mô phỏng")).toBeInTheDocument();
     expect(screen.getByText("Mô phỏng", { selector: ".tag" })).toBeInTheDocument();
-    expect(screen.queryByText("Trạm mất kết nối")).not.toBeInTheDocument();
+    expect(screen.queryByText(/Trạm mất kết nối/)).not.toBeInTheDocument();
     expect(screen.queryByText("Số liệu cũ")).not.toBeInTheDocument();
   });
 

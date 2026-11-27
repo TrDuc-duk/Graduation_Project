@@ -1,3 +1,4 @@
+import { useLayoutEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { Outlet } from "react-router";
 import { Topbar } from "@/components/layout/Topbar";
@@ -20,6 +21,11 @@ export function AppLayout() {
   const { t } = useTranslation(); // vẽ lại khi đổi ngôn ngữ
   applyPublicLocale(); // trước khi các trang con định dạng số/ngày (Admin đặt lại tiếng Việt)
   const live = usePublicLive();
+  // Trang công khai dùng cỡ chữ gốc 16px (khu quản trị giữ 15px): gắn class lên <html> vì rem tính theo thẻ gốc
+  useLayoutEffect(() => {
+    document.documentElement.classList.add("public-root");
+    return () => document.documentElement.classList.remove("public-root");
+  }, []);
   return (
     <div className="public-shell">
       <div className="city-bg" aria-hidden="true" />

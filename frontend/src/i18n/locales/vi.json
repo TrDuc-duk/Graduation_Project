@@ -88,7 +88,6 @@
     "loadingScale": "Đang tải thang AQI",
     "stale": "Số liệu cũ",
     "fineDust": "Bụi mịn",
-    "alertInstant": "Theo AQI tức thời ({{label}}), tham khảo từ số đo mới nhất. {{advice}}",
     "scale": "Thang AQI Mỹ",
     "scaleSub": "6 mức của US EPA",
     "current": "Hiện tại",

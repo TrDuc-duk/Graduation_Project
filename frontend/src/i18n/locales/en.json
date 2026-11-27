@@ -90,7 +90,6 @@
     "loadingScale": "Loading AQI scale",
     "stale": "Outdated",
     "fineDust": "Fine dust",
-    "alertInstant": "Based on instant AQI ({{label}}) from the latest reading. {{advice}}",
     "scale": "US AQI scale",
     "scaleSub": "The 6 US EPA levels",
     "current": "Current",
